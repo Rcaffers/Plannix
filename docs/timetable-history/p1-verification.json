@@ -1,0 +1,559 @@
+{
+  "kind": "P1-preview-not-live-protection",
+  "base": "76906fb2daf259a8feff8eeb5e9664e338083b07",
+  "suites": {
+    "foundation.sql": 71,
+    "cycle-rule-required.sql": 9,
+    "resources-metadata.sql": 31,
+    "../../supabase/tests/rooms_foundation.test.sql": 172,
+    "../../supabase/tests/timetable_session_persistence.test.sql": 84
+  },
+  "migrationsApplied": 46,
+  "workloads": {
+    "days": 340,
+    "occurrences": 1464,
+    "storedBytes": 1687552,
+    "meanReadMs": 4.09857,
+    "hundredReadsMs": 409.857,
+    "allocationWallMs": 570.0925800000007,
+    "authenticatedReadWallMs": 211.86176199999807,
+    "meanAuthenticatedReadMs": 11.534,
+    "concurrency": {
+      "staleWaiterRejected": true,
+      "lockWaitBounded": true,
+      "noPartialRevisionOnTimeout": true,
+      "explicitFreshAttemptAfterReleasePassed": true,
+      "boundaryRecheckedAfterLockWait": true
+    }
+  },
+  "passed": true,
+  "cleanupVerified": true,
+  "catalog": {
+    "functions": [
+      {
+        "authenticatedExecute": false,
+        "definer": false,
+        "publicExecute": false,
+        "serviceExecute": false,
+        "settings": [
+          "search_path=\"\""
+        ],
+        "signature": "private.plannix_schedule_guard()"
+      },
+      {
+        "authenticatedExecute": true,
+        "definer": true,
+        "publicExecute": false,
+        "serviceExecute": false,
+        "settings": [
+          "search_path=\"\""
+        ],
+        "signature": "private.plannix_schedule_staff_orgs()"
+      },
+      {
+        "authenticatedExecute": false,
+        "definer": false,
+        "publicExecute": false,
+        "serviceExecute": false,
+        "settings": [
+          "search_path=\"\""
+        ],
+        "signature": "private.plannix_schedule_week_code(uuid,date)"
+      },
+      {
+        "authenticatedExecute": false,
+        "definer": false,
+        "publicExecute": false,
+        "serviceExecute": false,
+        "settings": [
+          "search_path=\"\""
+        ],
+        "signature": "private.plannix_schedule_london_date(timestamp with time zone)"
+      },
+      {
+        "authenticatedExecute": true,
+        "definer": true,
+        "publicExecute": false,
+        "serviceExecute": false,
+        "settings": [
+          "search_path=\"\""
+        ],
+        "signature": "private.plannix_schedule_can_read(uuid,uuid,uuid)"
+      },
+      {
+        "authenticatedExecute": false,
+        "definer": false,
+        "publicExecute": false,
+        "serviceExecute": false,
+        "settings": [
+          "search_path=\"\""
+        ],
+        "signature": "private.plannix_p1_allocate(uuid,bigint,date,integer,date,jsonb,jsonb,jsonb)"
+      },
+      {
+        "authenticatedExecute": false,
+        "definer": false,
+        "publicExecute": false,
+        "serviceExecute": false,
+        "settings": [
+          "search_path=\"\""
+        ],
+        "signature": "private.plannix_p1_prepare(uuid)"
+      },
+      {
+        "authenticatedExecute": false,
+        "definer": false,
+        "publicExecute": false,
+        "serviceExecute": false,
+        "settings": [
+          "search_path=\"\""
+        ],
+        "signature": "private.plannix_p1_select_preview(uuid,bigint,bigint)"
+      },
+      {
+        "authenticatedExecute": true,
+        "definer": false,
+        "publicExecute": false,
+        "serviceExecute": false,
+        "settings": [
+          "search_path=\"\""
+        ],
+        "signature": "plannix_resolve_schedule_week(uuid,date,uuid)"
+      }
+    ],
+    "tables": [
+      {
+        "name": "plannix_lesson_exceptions",
+        "privileges": {
+          "anon": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "authenticated": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": true,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "service_role": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          }
+        },
+        "publicGrants": null,
+        "rls": true
+      },
+      {
+        "name": "plannix_lesson_occurrences",
+        "privileges": {
+          "anon": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "authenticated": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": true,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "service_role": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          }
+        },
+        "publicGrants": null,
+        "rls": true
+      },
+      {
+        "name": "plannix_lesson_plans",
+        "privileges": {
+          "anon": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "authenticated": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": true,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "service_role": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          }
+        },
+        "publicGrants": null,
+        "rls": true
+      },
+      {
+        "name": "plannix_lesson_resources",
+        "privileges": {
+          "anon": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "authenticated": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": true,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "service_role": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          }
+        },
+        "publicGrants": null,
+        "rls": true
+      },
+      {
+        "name": "plannix_schedule_audit",
+        "privileges": {
+          "anon": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "authenticated": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": true,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "service_role": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          }
+        },
+        "publicGrants": null,
+        "rls": true
+      },
+      {
+        "name": "plannix_schedule_closures",
+        "privileges": {
+          "anon": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "authenticated": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": true,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "service_role": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          }
+        },
+        "publicGrants": null,
+        "rls": true
+      },
+      {
+        "name": "plannix_schedule_lines",
+        "privileges": {
+          "anon": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "authenticated": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": true,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "service_role": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          }
+        },
+        "publicGrants": null,
+        "rls": true
+      },
+      {
+        "name": "plannix_schedule_periods",
+        "privileges": {
+          "anon": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "authenticated": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": true,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "service_role": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          }
+        },
+        "publicGrants": null,
+        "rls": true
+      },
+      {
+        "name": "plannix_schedule_selection",
+        "privileges": {
+          "anon": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "authenticated": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": true,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "service_role": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          }
+        },
+        "publicGrants": null,
+        "rls": true
+      },
+      {
+        "name": "plannix_schedule_series",
+        "privileges": {
+          "anon": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "authenticated": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": true,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "service_role": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          }
+        },
+        "publicGrants": null,
+        "rls": true
+      },
+      {
+        "name": "plannix_schedule_timelines",
+        "privileges": {
+          "anon": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "authenticated": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": true,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "service_role": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          }
+        },
+        "publicGrants": null,
+        "rls": true
+      },
+      {
+        "name": "plannix_schedule_versions",
+        "privileges": {
+          "anon": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "authenticated": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": true,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          },
+          "service_role": {
+            "delete": false,
+            "insert": false,
+            "references": false,
+            "select": false,
+            "trigger": false,
+            "truncate": false,
+            "update": false
+          }
+        },
+        "publicGrants": null,
+        "rls": true
+      }
+    ]
+  },
+  "sqlAssertions": 367,
+  "metadataHelperChecks": 2,
+  "existingNodeChecks": 54,
+  "migrationSha256": "a241881d1d5f97241ba5abf5a8221fba2bbfea7f94c86900e9fdf11519ee570b",
+  "productionTouched": false,
+  "activeTimelineEnabled": false,
+  "standaloneCycleGate": {
+    "passed": true,
+    "assertions": 9,
+    "cleanupVerified": true
+  },
+  "reviewedSha256": {
+    "supabase/migrations/20261124120000_add_prospective_timetable_foundation.sql": "a241881d1d5f97241ba5abf5a8221fba2bbfea7f94c86900e9fdf11519ee570b",
+    "scripts/test-timetable-p1-db.py": "606203a2c4e4f0d0dba22ebfc04e78e5fa8bebe69dfd1bd2bcf4ef72abae18fa",
+    "scripts/test-timetable-p1-metadata.mjs": "fb254832b6948de4732d4fd555f9a3db63e1f5e41c219ec335eb4d2c2a42fb46",
+    "tests/timetable-p1/catalog.sql": "ec293e760105af80764c0ca2e76110f7cec1afe749be6c7892591c69687a2aed",
+    "tests/timetable-p1/cycle-rule-required.sql": "d09bf8146512dff018c243eb3d04c2f0e42e8581cf389d8a91adefc6c740b11d",
+    "tests/timetable-p1/foundation.sql": "416fd92693690810f9741699269a05248ce4922605e8eb0b7c9e7ba7d7418116",
+    "tests/timetable-p1/metadata.test.mjs": "2536c2433bd38647d7a2ae6b3ead15ef4de98ce969e7ac2066f40daddc702b0d",
+    "tests/timetable-p1/resources-metadata.sql": "279476d6ac9af05ca823622560ec2294ec71dbdea7e6a4e9b166c7e2099a8d49",
+    "tests/timetable-p1/schema-catalog.sql": "62f35e5ab17c53054b67ddfc57ff3e536eacf6281af6d4413b3d749da083b83d",
+    "tests/timetable-p1/supported-layouts.json": "ad771833c58d73f7b21ea84ac195822bf3b8403d43ca47051010f22a297a01f9",
+    "tests/timetable-p1/workloads.py": "5c9e2948caf2f1ff0c20eaed9478eaba151f7543e8dcb4ab2bbf56b42a3dd43f"
+  }
+}

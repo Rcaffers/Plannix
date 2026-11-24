@@ -1,0 +1,15 @@
+{
+  "base": "76906fb2daf259a8feff8eeb5e9664e338083b07",
+  "migrationSha256": "a241881d1d5f97241ba5abf5a8221fba2bbfea7f94c86900e9fdf11519ee570b",
+  "schema": {
+    "tables": 12,
+    "columns": 102,
+    "foreignKeys": 19
+  },
+  "defaultSqlPassed": 367,
+  "cycleGatePassed": 9,
+  "cleanupVerified": true,
+  "productionTouched": false,
+  "standaloneCycleGatePassed": true,
+  "activeSelectionEnabled": false
+}

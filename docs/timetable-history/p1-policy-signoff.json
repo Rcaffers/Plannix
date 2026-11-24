@@ -1,0 +1,182 @@
+{
+  "baseCommit": "76906fb2daf259a8feff8eeb5e9664e338083b07",
+  "baseMigrations": 45,
+  "p1Migrations": 46,
+  "basePolicies": 144,
+  "p1Policies": 156,
+  "policiesAdded": [
+    {
+      "check": null,
+      "command": "SELECT",
+      "name": "p1_read",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "schema": "public",
+      "table": "plannix_lesson_exceptions",
+      "using": "(EXISTS ( SELECT 1\n   FROM plannix_lesson_occurrences o\n  WHERE ((o.id = plannix_lesson_exceptions.occurrence_id) AND (o.organisation_id = plannix_lesson_exceptions.organisation_id))))"
+    },
+    {
+      "check": null,
+      "command": "SELECT",
+      "name": "p1_read",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "schema": "public",
+      "table": "plannix_lesson_occurrences",
+      "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, class_id)\nEND"
+    },
+    {
+      "check": null,
+      "command": "SELECT",
+      "name": "p1_read",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "schema": "public",
+      "table": "plannix_lesson_plans",
+      "using": "(EXISTS ( SELECT 1\n   FROM plannix_lesson_occurrences o\n  WHERE ((o.id = plannix_lesson_plans.occurrence_id) AND (o.organisation_id = plannix_lesson_plans.organisation_id))))"
+    },
+    {
+      "check": null,
+      "command": "SELECT",
+      "name": "p1_read",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "schema": "public",
+      "table": "plannix_lesson_resources",
+      "using": "(EXISTS ( SELECT 1\n   FROM plannix_lesson_occurrences o\n  WHERE ((o.id = plannix_lesson_resources.occurrence_id) AND (o.organisation_id = plannix_lesson_resources.organisation_id))))"
+    },
+    {
+      "check": null,
+      "command": "SELECT",
+      "name": "p1_read",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "schema": "public",
+      "table": "plannix_schedule_audit",
+      "using": "private.plannix_is_organisation_admin(organisation_id)"
+    },
+    {
+      "check": null,
+      "command": "SELECT",
+      "name": "p1_read",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "schema": "public",
+      "table": "plannix_schedule_closures",
+      "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, NULL::uuid, timeline_id)\nEND"
+    },
+    {
+      "check": null,
+      "command": "SELECT",
+      "name": "p1_read",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "schema": "public",
+      "table": "plannix_schedule_lines",
+      "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, class_id)\nEND"
+    },
+    {
+      "check": null,
+      "command": "SELECT",
+      "name": "p1_read",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "schema": "public",
+      "table": "plannix_schedule_periods",
+      "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, NULL::uuid, timeline_id)\nEND"
+    },
+    {
+      "check": null,
+      "command": "SELECT",
+      "name": "p1_read",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "schema": "public",
+      "table": "plannix_schedule_selection",
+      "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, NULL::uuid, timeline_id)\nEND"
+    },
+    {
+      "check": null,
+      "command": "SELECT",
+      "name": "p1_read",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "schema": "public",
+      "table": "plannix_schedule_series",
+      "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, class_id)\nEND"
+    },
+    {
+      "check": null,
+      "command": "SELECT",
+      "name": "p1_read",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "schema": "public",
+      "table": "plannix_schedule_timelines",
+      "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, NULL::uuid, id)\nEND"
+    },
+    {
+      "check": null,
+      "command": "SELECT",
+      "name": "p1_read",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "schema": "public",
+      "table": "plannix_schedule_versions",
+      "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, NULL::uuid, timeline_id)\nEND"
+    }
+  ],
+  "policiesChanged": [],
+  "policiesRemoved": [],
+  "existingTablesCompared": 100,
+  "existingTablesChanged": [],
+  "newTables": [
+    "public.plannix_lesson_exceptions",
+    "public.plannix_lesson_occurrences",
+    "public.plannix_lesson_plans",
+    "public.plannix_lesson_resources",
+    "public.plannix_schedule_audit",
+    "public.plannix_schedule_closures",
+    "public.plannix_schedule_lines",
+    "public.plannix_schedule_periods",
+    "public.plannix_schedule_selection",
+    "public.plannix_schedule_series",
+    "public.plannix_schedule_timelines",
+    "public.plannix_schedule_versions"
+  ],
+  "databaseRolesCompared": 15,
+  "scope": "All non-system table/policy schemas; canonical names; raw ACLs, effective table and column grants (including inherited/PUBLIC privileges), schema usage, table owner and RLS flags. Table privileges include MAINTAIN and TRUNCATE.",
+  "snapshotSha256": {
+    "base": "439c7493804bbc7604bd08d3b890a47775ee6d04534d08858d162c1fadcbec4d",
+    "p1": "e987e4476b3c1fef80b4a94f124817a18cf6b92492a00924221456b68916adc0"
+  },
+  "baseCatalogPath": "/private/tmp/plannix-p1-signoff-base/policy-grants-catalog.json",
+  "p1CatalogPath": "/private/tmp/plannix-p1-signoff-final/policy-grants-catalog.json",
+  "cleanupVerified": true,
+  "productionTouched": false,
+  "comparisonPassed": true
+}

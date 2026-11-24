@@ -1,0 +1,2010 @@
+[
+  {
+    "rls": true,
+    "owner": "postgres",
+    "table": "plannix_lesson_exceptions",
+    "grants": {
+      "anon": null,
+      "service_role": null,
+      "authenticated": [
+        "SELECT"
+      ]
+    },
+    "columns": [
+      {
+        "name": "occurrence_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "timeline_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "organisation_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "date_override",
+        "type": "date",
+        "default": null,
+        "identity": "",
+        "nullable": true
+      },
+      {
+        "name": "start_time",
+        "type": "time without time zone",
+        "default": null,
+        "identity": "",
+        "nullable": true
+      },
+      {
+        "name": "end_time",
+        "type": "time without time zone",
+        "default": null,
+        "identity": "",
+        "nullable": true
+      },
+      {
+        "name": "period_label",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "nullable": true
+      },
+      {
+        "name": "room_overridden",
+        "type": "boolean",
+        "default": "false",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "room_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": true
+      },
+      {
+        "name": "room_name",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "nullable": true
+      },
+      {
+        "name": "cancelled",
+        "type": "boolean",
+        "default": "false",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "revision",
+        "type": "bigint",
+        "default": "0",
+        "identity": "",
+        "nullable": false
+      }
+    ],
+    "indexes": [
+      "CREATE INDEX plannix_exceptions_date ON public.plannix_lesson_exceptions USING btree (timeline_id, date_override) WHERE (date_override IS NOT NULL)",
+      "CREATE UNIQUE INDEX plannix_lesson_exceptions_pkey ON public.plannix_lesson_exceptions USING btree (occurrence_id)"
+    ],
+    "forceRls": false,
+    "policies": [
+      {
+        "name": "p1_read",
+        "check": null,
+        "roles": [
+          "authenticated"
+        ],
+        "using": "(EXISTS ( SELECT 1\n   FROM plannix_lesson_occurrences o\n  WHERE ((o.id = plannix_lesson_exceptions.occurrence_id) AND (o.organisation_id = plannix_lesson_exceptions.organisation_id))))",
+        "command": "SELECT"
+      }
+    ],
+    "triggers": [
+      {
+        "name": "p1_guard",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_guard BEFORE INSERT OR DELETE OR UPDATE ON public.plannix_lesson_exceptions FOR EACH ROW EXECUTE FUNCTION private.plannix_schedule_guard()"
+      },
+      {
+        "name": "p1_no_truncate",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_no_truncate BEFORE TRUNCATE ON public.plannix_lesson_exceptions FOR EACH STATEMENT EXECUTE FUNCTION private.plannix_schedule_guard()"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "plannix_lesson_exceptions_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((((start_time IS NULL) AND (end_time IS NULL) AND (period_label IS NULL)) OR ((start_time IS NOT NULL) AND (end_time IS NOT NULL) AND (end_time > start_time) AND (period_label IS NOT NULL))))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_exceptions_check1",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((((NOT room_overridden) AND (room_id IS NULL) AND (room_name IS NULL)) OR (room_overridden AND (((room_id IS NULL) AND (room_name IS NULL)) OR ((room_id IS NOT NULL) AND (room_name IS NOT NULL) AND ((length(btrim(room_name)) >= 1) AND (length(btrim(room_name)) <= 200)))))))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_exceptions_period_label_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK (((length(btrim(period_label)) >= 1) AND (length(btrim(period_label)) <= 100)))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_exceptions_revision_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((revision >= 0))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_exceptions_occurrence_id_timeline_id_organi_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (occurrence_id, timeline_id, organisation_id) REFERENCES plannix_lesson_occurrences(id, timeline_id, organisation_id) ON DELETE CASCADE",
+        "deleteAction": "CASCADE",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_lesson_occurrences",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_exceptions_pkey",
+        "type": "p",
+        "deferrable": false,
+        "definition": "PRIMARY KEY (occurrence_id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      }
+    ],
+    "publicGrants": null
+  },
+  {
+    "rls": true,
+    "owner": "postgres",
+    "table": "plannix_lesson_occurrences",
+    "grants": {
+      "anon": null,
+      "service_role": null,
+      "authenticated": [
+        "SELECT"
+      ]
+    },
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "timeline_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "organisation_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "series_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "nominal_week",
+        "type": "date",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "version_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "class_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "base_date",
+        "type": "date",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "period_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "superseded",
+        "type": "boolean",
+        "default": "false",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "revision",
+        "type": "bigint",
+        "default": "0",
+        "identity": "",
+        "nullable": false
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX plannix_lesson_occurrences_id_timeline_id_organisation_id_key ON public.plannix_lesson_occurrences USING btree (id, timeline_id, organisation_id)",
+      "CREATE UNIQUE INDEX plannix_lesson_occurrences_pkey ON public.plannix_lesson_occurrences USING btree (id)",
+      "CREATE UNIQUE INDEX plannix_lesson_occurrences_timeline_id_series_id_nominal_we_key ON public.plannix_lesson_occurrences USING btree (timeline_id, series_id, nominal_week)",
+      "CREATE INDEX plannix_occurrences_date ON public.plannix_lesson_occurrences USING btree (timeline_id, base_date, id)"
+    ],
+    "forceRls": false,
+    "policies": [
+      {
+        "name": "p1_read",
+        "check": null,
+        "roles": [
+          "authenticated"
+        ],
+        "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, class_id)\nEND",
+        "command": "SELECT"
+      }
+    ],
+    "triggers": [
+      {
+        "name": "p1_guard",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_guard BEFORE INSERT OR DELETE OR UPDATE ON public.plannix_lesson_occurrences FOR EACH ROW EXECUTE FUNCTION private.plannix_schedule_guard()"
+      },
+      {
+        "name": "p1_no_truncate",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_no_truncate BEFORE TRUNCATE ON public.plannix_lesson_occurrences FOR EACH STATEMENT EXECUTE FUNCTION private.plannix_schedule_guard()"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "plannix_lesson_occurrences_nominal_week_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((EXTRACT(isodow FROM nominal_week) = (1)::numeric))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_occurrences_revision_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((revision >= 0))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_occurrences_version_id_period_id_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (version_id, period_id) REFERENCES plannix_schedule_periods(version_id, id)",
+        "deleteAction": "NO ACTION",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_schedule_periods",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_occurrences_version_id_series_id_class_id_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (version_id, series_id, class_id) REFERENCES plannix_schedule_lines(version_id, series_id, class_id)",
+        "deleteAction": "NO ACTION",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_schedule_lines",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_occurrences_version_id_timeline_id_organisa_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (version_id, timeline_id, organisation_id) REFERENCES plannix_schedule_versions(id, timeline_id, organisation_id) ON DELETE CASCADE",
+        "deleteAction": "CASCADE",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_schedule_versions",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_occurrences_pkey",
+        "type": "p",
+        "deferrable": false,
+        "definition": "PRIMARY KEY (id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_occurrences_id_timeline_id_organisation_id_key",
+        "type": "u",
+        "deferrable": false,
+        "definition": "UNIQUE (id, timeline_id, organisation_id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_occurrences_timeline_id_series_id_nominal_we_key",
+        "type": "u",
+        "deferrable": false,
+        "definition": "UNIQUE (timeline_id, series_id, nominal_week)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      }
+    ],
+    "publicGrants": null
+  },
+  {
+    "rls": true,
+    "owner": "postgres",
+    "table": "plannix_lesson_plans",
+    "grants": {
+      "anon": null,
+      "service_role": null,
+      "authenticated": [
+        "SELECT"
+      ]
+    },
+    "columns": [
+      {
+        "name": "occurrence_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "timeline_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "organisation_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "text",
+        "default": "''::text",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "default": "''::text",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "revision",
+        "type": "bigint",
+        "default": "0",
+        "identity": "",
+        "nullable": false
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX plannix_lesson_plans_pkey ON public.plannix_lesson_plans USING btree (occurrence_id)"
+    ],
+    "forceRls": false,
+    "policies": [
+      {
+        "name": "p1_read",
+        "check": null,
+        "roles": [
+          "authenticated"
+        ],
+        "using": "(EXISTS ( SELECT 1\n   FROM plannix_lesson_occurrences o\n  WHERE ((o.id = plannix_lesson_plans.occurrence_id) AND (o.organisation_id = plannix_lesson_plans.organisation_id))))",
+        "command": "SELECT"
+      }
+    ],
+    "triggers": [
+      {
+        "name": "p1_guard",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_guard BEFORE INSERT OR DELETE OR UPDATE ON public.plannix_lesson_plans FOR EACH ROW EXECUTE FUNCTION private.plannix_schedule_guard()"
+      },
+      {
+        "name": "p1_no_truncate",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_no_truncate BEFORE TRUNCATE ON public.plannix_lesson_plans FOR EACH STATEMENT EXECUTE FUNCTION private.plannix_schedule_guard()"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "plannix_lesson_plans_notes_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((length(notes) <= 5000))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_plans_revision_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((revision >= 0))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_plans_title_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((length(title) <= 200))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_plans_occurrence_id_timeline_id_organisatio_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (occurrence_id, timeline_id, organisation_id) REFERENCES plannix_lesson_occurrences(id, timeline_id, organisation_id) ON DELETE CASCADE",
+        "deleteAction": "CASCADE",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_lesson_occurrences",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_plans_pkey",
+        "type": "p",
+        "deferrable": false,
+        "definition": "PRIMARY KEY (occurrence_id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      }
+    ],
+    "publicGrants": null
+  },
+  {
+    "rls": true,
+    "owner": "postgres",
+    "table": "plannix_lesson_resources",
+    "grants": {
+      "anon": null,
+      "service_role": null,
+      "authenticated": [
+        "SELECT"
+      ]
+    },
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "occurrence_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "timeline_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "organisation_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "url",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "label",
+        "type": "text",
+        "default": "''::text",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "sort_order",
+        "type": "integer",
+        "default": "0",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "removed",
+        "type": "boolean",
+        "default": "false",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "revision",
+        "type": "bigint",
+        "default": "0",
+        "identity": "",
+        "nullable": false
+      }
+    ],
+    "indexes": [
+      "CREATE INDEX plannix_lesson_resources_occurrence ON public.plannix_lesson_resources USING btree (occurrence_id, sort_order, id)",
+      "CREATE UNIQUE INDEX plannix_lesson_resources_pkey ON public.plannix_lesson_resources USING btree (id)"
+    ],
+    "forceRls": false,
+    "policies": [
+      {
+        "name": "p1_read",
+        "check": null,
+        "roles": [
+          "authenticated"
+        ],
+        "using": "(EXISTS ( SELECT 1\n   FROM plannix_lesson_occurrences o\n  WHERE ((o.id = plannix_lesson_resources.occurrence_id) AND (o.organisation_id = plannix_lesson_resources.organisation_id))))",
+        "command": "SELECT"
+      }
+    ],
+    "triggers": [
+      {
+        "name": "p1_guard",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_guard BEFORE INSERT OR DELETE OR UPDATE ON public.plannix_lesson_resources FOR EACH ROW EXECUTE FUNCTION private.plannix_schedule_guard()"
+      },
+      {
+        "name": "p1_no_truncate",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_no_truncate BEFORE TRUNCATE ON public.plannix_lesson_resources FOR EACH STATEMENT EXECUTE FUNCTION private.plannix_schedule_guard()"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "plannix_lesson_resources_label_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((length(label) <= 200))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_resources_revision_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((revision >= 0))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_resources_sort_order_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((sort_order >= 0))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_resources_url_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((((length(url) >= 1) AND (length(url) <= 4096)) AND (url ~* '^https?://[^[:space:]]+$'::text)))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_resources_occurrence_id_timeline_id_organis_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (occurrence_id, timeline_id, organisation_id) REFERENCES plannix_lesson_occurrences(id, timeline_id, organisation_id) ON DELETE CASCADE",
+        "deleteAction": "CASCADE",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_lesson_occurrences",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_lesson_resources_pkey",
+        "type": "p",
+        "deferrable": false,
+        "definition": "PRIMARY KEY (id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      }
+    ],
+    "publicGrants": null
+  },
+  {
+    "rls": true,
+    "owner": "postgres",
+    "table": "plannix_schedule_audit",
+    "grants": {
+      "anon": null,
+      "service_role": null,
+      "authenticated": [
+        "SELECT"
+      ]
+    },
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint",
+        "default": null,
+        "identity": "a",
+        "nullable": false
+      },
+      {
+        "name": "organisation_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "timeline_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "actor_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "operation",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "occurred_at",
+        "type": "timestamp with time zone",
+        "default": "clock_timestamp()",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "revision",
+        "type": "bigint",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX plannix_schedule_audit_pkey ON public.plannix_schedule_audit USING btree (id)"
+    ],
+    "forceRls": false,
+    "policies": [
+      {
+        "name": "p1_read",
+        "check": null,
+        "roles": [
+          "authenticated"
+        ],
+        "using": "private.plannix_is_organisation_admin(organisation_id)",
+        "command": "SELECT"
+      }
+    ],
+    "triggers": [
+      {
+        "name": "p1_guard",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_guard BEFORE INSERT OR DELETE OR UPDATE ON public.plannix_schedule_audit FOR EACH ROW EXECUTE FUNCTION private.plannix_schedule_guard()"
+      },
+      {
+        "name": "p1_no_truncate",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_no_truncate BEFORE TRUNCATE ON public.plannix_schedule_audit FOR EACH STATEMENT EXECUTE FUNCTION private.plannix_schedule_guard()"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "plannix_schedule_audit_operation_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((operation = ANY (ARRAY['allocate'::text, 'select_preview'::text])))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_audit_revision_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((revision >= 0))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_audit_organisation_id_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (organisation_id) REFERENCES plannix_organisations(id) ON DELETE CASCADE",
+        "deleteAction": "CASCADE",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_organisations",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_audit_timeline_id_organisation_id_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (timeline_id, organisation_id) REFERENCES plannix_schedule_timelines(id, organisation_id) ON DELETE CASCADE",
+        "deleteAction": "CASCADE",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_schedule_timelines",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_audit_pkey",
+        "type": "p",
+        "deferrable": false,
+        "definition": "PRIMARY KEY (id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      }
+    ],
+    "publicGrants": null
+  },
+  {
+    "rls": true,
+    "owner": "postgres",
+    "table": "plannix_schedule_closures",
+    "grants": {
+      "anon": null,
+      "service_role": null,
+      "authenticated": [
+        "SELECT"
+      ]
+    },
+    "columns": [
+      {
+        "name": "version_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "timeline_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "organisation_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "id",
+        "type": "uuid",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "start_date",
+        "type": "date",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "end_date",
+        "type": "date",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "label",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "holiday_type",
+        "type": "text",
+        "default": "'school'::text",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "closure_type",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "nullable": true
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX plannix_schedule_closures_pkey ON public.plannix_schedule_closures USING btree (id)"
+    ],
+    "forceRls": false,
+    "policies": [
+      {
+        "name": "p1_read",
+        "check": null,
+        "roles": [
+          "authenticated"
+        ],
+        "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, NULL::uuid, timeline_id)\nEND",
+        "command": "SELECT"
+      }
+    ],
+    "triggers": [
+      {
+        "name": "p1_guard",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_guard BEFORE INSERT OR DELETE OR UPDATE ON public.plannix_schedule_closures FOR EACH ROW EXECUTE FUNCTION private.plannix_schedule_guard()"
+      },
+      {
+        "name": "p1_no_truncate",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_no_truncate BEFORE TRUNCATE ON public.plannix_schedule_closures FOR EACH STATEMENT EXECUTE FUNCTION private.plannix_schedule_guard()"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "plannix_schedule_closures_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((end_date >= start_date))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_closures_closure_type_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((closure_type = ANY (ARRAY['holiday'::text, 'closure'::text])))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_closures_holiday_type_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((holiday_type = ANY (ARRAY['school'::text, 'public'::text])))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_closures_label_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK (((length(btrim(label)) >= 1) AND (length(btrim(label)) <= 200)))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_closures_version_id_timeline_id_organisat_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (version_id, timeline_id, organisation_id) REFERENCES plannix_schedule_versions(id, timeline_id, organisation_id) ON DELETE CASCADE",
+        "deleteAction": "CASCADE",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_schedule_versions",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_closures_pkey",
+        "type": "p",
+        "deferrable": false,
+        "definition": "PRIMARY KEY (id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      }
+    ],
+    "publicGrants": null
+  },
+  {
+    "rls": true,
+    "owner": "postgres",
+    "table": "plannix_schedule_lines",
+    "grants": {
+      "anon": null,
+      "service_role": null,
+      "authenticated": [
+        "SELECT"
+      ]
+    },
+    "columns": [
+      {
+        "name": "version_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "timeline_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "organisation_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "series_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "class_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "class_name",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "week_code",
+        "type": "smallint",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "day_number",
+        "type": "smallint",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "period_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "room_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": true
+      },
+      {
+        "name": "room_name",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "nullable": true
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX plannix_schedule_lines_pkey ON public.plannix_schedule_lines USING btree (version_id, series_id)",
+      "CREATE UNIQUE INDEX plannix_schedule_lines_version_id_series_id_class_id_key ON public.plannix_schedule_lines USING btree (version_id, series_id, class_id)",
+      "CREATE UNIQUE INDEX plannix_schedule_lines_version_id_week_code_day_number_peri_key ON public.plannix_schedule_lines USING btree (version_id, week_code, day_number, period_id)"
+    ],
+    "forceRls": false,
+    "policies": [
+      {
+        "name": "p1_read",
+        "check": null,
+        "roles": [
+          "authenticated"
+        ],
+        "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, class_id)\nEND",
+        "command": "SELECT"
+      }
+    ],
+    "triggers": [
+      {
+        "name": "p1_guard",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_guard BEFORE INSERT OR DELETE OR UPDATE ON public.plannix_schedule_lines FOR EACH ROW EXECUTE FUNCTION private.plannix_schedule_guard()"
+      },
+      {
+        "name": "p1_no_truncate",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_no_truncate BEFORE TRUNCATE ON public.plannix_schedule_lines FOR EACH STATEMENT EXECUTE FUNCTION private.plannix_schedule_guard()"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "plannix_schedule_lines_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((((room_id IS NULL) AND (room_name IS NULL)) OR ((room_id IS NOT NULL) AND (room_name IS NOT NULL) AND ((length(btrim(room_name)) >= 1) AND (length(btrim(room_name)) <= 200)))))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_lines_class_name_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK (((length(btrim(class_name)) >= 1) AND (length(btrim(class_name)) <= 200)))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_lines_day_number_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK (((day_number >= 0) AND (day_number <= 4)))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_lines_week_code_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((week_code = ANY (ARRAY[0, 1])))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_lines_timeline_id_series_id_class_id_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (timeline_id, series_id, class_id) REFERENCES plannix_schedule_series(timeline_id, id, class_id)",
+        "deleteAction": "NO ACTION",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_schedule_series",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_lines_version_id_period_id_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (version_id, period_id) REFERENCES plannix_schedule_periods(version_id, id)",
+        "deleteAction": "NO ACTION",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_schedule_periods",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_lines_version_id_timeline_id_organisation_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (version_id, timeline_id, organisation_id) REFERENCES plannix_schedule_versions(id, timeline_id, organisation_id) ON DELETE CASCADE",
+        "deleteAction": "CASCADE",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_schedule_versions",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_lines_pkey",
+        "type": "p",
+        "deferrable": false,
+        "definition": "PRIMARY KEY (version_id, series_id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_lines_version_id_series_id_class_id_key",
+        "type": "u",
+        "deferrable": false,
+        "definition": "UNIQUE (version_id, series_id, class_id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_lines_version_id_week_code_day_number_peri_key",
+        "type": "u",
+        "deferrable": false,
+        "definition": "UNIQUE (version_id, week_code, day_number, period_id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      }
+    ],
+    "publicGrants": null
+  },
+  {
+    "rls": true,
+    "owner": "postgres",
+    "table": "plannix_schedule_periods",
+    "grants": {
+      "anon": null,
+      "service_role": null,
+      "authenticated": [
+        "SELECT"
+      ]
+    },
+    "columns": [
+      {
+        "name": "version_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "timeline_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "organisation_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "label",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "sort_order",
+        "type": "integer",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "start_time",
+        "type": "time without time zone",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "end_time",
+        "type": "time without time zone",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "period_type",
+        "type": "text",
+        "default": "'teaching'::text",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "period_number",
+        "type": "integer",
+        "default": null,
+        "identity": "",
+        "nullable": true
+      },
+      {
+        "name": "is_enabled",
+        "type": "boolean",
+        "default": "true",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "is_visible",
+        "type": "boolean",
+        "default": "true",
+        "identity": "",
+        "nullable": false
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX plannix_schedule_lunch ON public.plannix_schedule_periods USING btree (version_id) WHERE (period_type = 'lunch'::text)",
+      "CREATE UNIQUE INDEX plannix_schedule_periods_pkey ON public.plannix_schedule_periods USING btree (version_id, id)",
+      "CREATE UNIQUE INDEX plannix_schedule_periods_version_id_sort_order_key ON public.plannix_schedule_periods USING btree (version_id, sort_order)",
+      "CREATE UNIQUE INDEX plannix_schedule_registration ON public.plannix_schedule_periods USING btree (version_id) WHERE (period_type = 'registration'::text)",
+      "CREATE UNIQUE INDEX plannix_schedule_teaching_number ON public.plannix_schedule_periods USING btree (version_id, period_number) WHERE (period_type = 'teaching'::text)"
+    ],
+    "forceRls": false,
+    "policies": [
+      {
+        "name": "p1_read",
+        "check": null,
+        "roles": [
+          "authenticated"
+        ],
+        "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, NULL::uuid, timeline_id)\nEND",
+        "command": "SELECT"
+      }
+    ],
+    "triggers": [
+      {
+        "name": "p1_guard",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_guard BEFORE INSERT OR DELETE OR UPDATE ON public.plannix_schedule_periods FOR EACH ROW EXECUTE FUNCTION private.plannix_schedule_guard()"
+      },
+      {
+        "name": "p1_no_truncate",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_no_truncate BEFORE TRUNCATE ON public.plannix_schedule_periods FOR EACH STATEMENT EXECUTE FUNCTION private.plannix_schedule_guard()"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "plannix_schedule_periods_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((((period_type = 'teaching'::text) AND (period_number IS NOT NULL) AND ((period_number >= 1) AND (period_number <= 12)) AND is_enabled AND is_visible) OR ((period_type <> 'teaching'::text) AND (period_number IS NULL))))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_periods_check1",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK (((is_enabled AND (end_time > start_time)) OR ((NOT is_enabled) AND (period_type <> 'teaching'::text) AND (end_time >= start_time))))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_periods_label_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK (((length(btrim(label)) >= 1) AND (length(btrim(label)) <= 100)))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_periods_period_type_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((period_type = ANY (ARRAY['teaching'::text, 'registration'::text, 'break'::text, 'lunch'::text])))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_periods_sort_order_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK (((sort_order >= 0) AND (sort_order <= 30)))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_periods_version_id_timeline_id_organisati_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (version_id, timeline_id, organisation_id) REFERENCES plannix_schedule_versions(id, timeline_id, organisation_id) ON DELETE CASCADE",
+        "deleteAction": "CASCADE",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_schedule_versions",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_periods_pkey",
+        "type": "p",
+        "deferrable": false,
+        "definition": "PRIMARY KEY (version_id, id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_periods_version_id_sort_order_key",
+        "type": "u",
+        "deferrable": false,
+        "definition": "UNIQUE (version_id, sort_order)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      }
+    ],
+    "publicGrants": null
+  },
+  {
+    "rls": true,
+    "owner": "postgres",
+    "table": "plannix_schedule_selection",
+    "grants": {
+      "anon": null,
+      "service_role": null,
+      "authenticated": [
+        "SELECT"
+      ]
+    },
+    "columns": [
+      {
+        "name": "organisation_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "academic_year_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "timeline_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "revision",
+        "type": "bigint",
+        "default": "0",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "active",
+        "type": "boolean",
+        "default": "false",
+        "identity": "",
+        "nullable": false
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX plannix_schedule_selection_pkey ON public.plannix_schedule_selection USING btree (organisation_id, academic_year_id)"
+    ],
+    "forceRls": false,
+    "policies": [
+      {
+        "name": "p1_read",
+        "check": null,
+        "roles": [
+          "authenticated"
+        ],
+        "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, NULL::uuid, timeline_id)\nEND",
+        "command": "SELECT"
+      }
+    ],
+    "triggers": [
+      {
+        "name": "p1_guard",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_guard BEFORE INSERT OR DELETE OR UPDATE ON public.plannix_schedule_selection FOR EACH ROW EXECUTE FUNCTION private.plannix_schedule_guard()"
+      },
+      {
+        "name": "p1_no_truncate",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_no_truncate BEFORE TRUNCATE ON public.plannix_schedule_selection FOR EACH STATEMENT EXECUTE FUNCTION private.plannix_schedule_guard()"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "plannix_schedule_selection_active_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((active = false))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_selection_revision_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((revision >= 0))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_selection_organisation_id_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (organisation_id) REFERENCES plannix_organisations(id) ON DELETE CASCADE",
+        "deleteAction": "CASCADE",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_organisations",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_selection_timeline_id_organisation_id_aca_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (timeline_id, organisation_id, academic_year_id) REFERENCES plannix_schedule_timelines(id, organisation_id, academic_year_id) ON DELETE CASCADE",
+        "deleteAction": "CASCADE",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_schedule_timelines",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_selection_pkey",
+        "type": "p",
+        "deferrable": false,
+        "definition": "PRIMARY KEY (organisation_id, academic_year_id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      }
+    ],
+    "publicGrants": null
+  },
+  {
+    "rls": true,
+    "owner": "postgres",
+    "table": "plannix_schedule_series",
+    "grants": {
+      "anon": null,
+      "service_role": null,
+      "authenticated": [
+        "SELECT"
+      ]
+    },
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "timeline_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "organisation_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "class_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX plannix_schedule_series_pkey ON public.plannix_schedule_series USING btree (timeline_id, id)",
+      "CREATE UNIQUE INDEX plannix_schedule_series_timeline_id_id_class_id_key ON public.plannix_schedule_series USING btree (timeline_id, id, class_id)"
+    ],
+    "forceRls": false,
+    "policies": [
+      {
+        "name": "p1_read",
+        "check": null,
+        "roles": [
+          "authenticated"
+        ],
+        "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, class_id)\nEND",
+        "command": "SELECT"
+      }
+    ],
+    "triggers": [
+      {
+        "name": "p1_guard",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_guard BEFORE INSERT OR DELETE OR UPDATE ON public.plannix_schedule_series FOR EACH ROW EXECUTE FUNCTION private.plannix_schedule_guard()"
+      },
+      {
+        "name": "p1_no_truncate",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_no_truncate BEFORE TRUNCATE ON public.plannix_schedule_series FOR EACH STATEMENT EXECUTE FUNCTION private.plannix_schedule_guard()"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "plannix_schedule_series_timeline_id_organisation_id_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (timeline_id, organisation_id) REFERENCES plannix_schedule_timelines(id, organisation_id) ON DELETE CASCADE",
+        "deleteAction": "CASCADE",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_schedule_timelines",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_series_pkey",
+        "type": "p",
+        "deferrable": false,
+        "definition": "PRIMARY KEY (timeline_id, id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_series_timeline_id_id_class_id_key",
+        "type": "u",
+        "deferrable": false,
+        "definition": "UNIQUE (timeline_id, id, class_id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      }
+    ],
+    "publicGrants": null
+  },
+  {
+    "rls": true,
+    "owner": "postgres",
+    "table": "plannix_schedule_timelines",
+    "grants": {
+      "anon": null,
+      "service_role": null,
+      "authenticated": [
+        "SELECT"
+      ]
+    },
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "organisation_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "academic_year_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "horizon_start",
+        "type": "date",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "horizon_end",
+        "type": "date",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "revision",
+        "type": "bigint",
+        "default": "0",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "default": "clock_timestamp()",
+        "identity": "",
+        "nullable": false
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX plannix_schedule_timelines_id_organisation_id_academic_year_key ON public.plannix_schedule_timelines USING btree (id, organisation_id, academic_year_id)",
+      "CREATE UNIQUE INDEX plannix_schedule_timelines_id_organisation_id_key ON public.plannix_schedule_timelines USING btree (id, organisation_id)",
+      "CREATE UNIQUE INDEX plannix_schedule_timelines_pkey ON public.plannix_schedule_timelines USING btree (id)"
+    ],
+    "forceRls": false,
+    "policies": [
+      {
+        "name": "p1_read",
+        "check": null,
+        "roles": [
+          "authenticated"
+        ],
+        "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, NULL::uuid, id)\nEND",
+        "command": "SELECT"
+      }
+    ],
+    "triggers": [
+      {
+        "name": "p1_guard",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_guard BEFORE INSERT OR DELETE OR UPDATE ON public.plannix_schedule_timelines FOR EACH ROW EXECUTE FUNCTION private.plannix_schedule_guard()"
+      },
+      {
+        "name": "p1_no_truncate",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_no_truncate BEFORE TRUNCATE ON public.plannix_schedule_timelines FOR EACH STATEMENT EXECUTE FUNCTION private.plannix_schedule_guard()"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "plannix_schedule_timelines_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK (((horizon_end >= horizon_start) AND ((horizon_end - horizon_start) <= 370)))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_timelines_revision_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((revision >= 0))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_timelines_academic_year_id_organisation_i_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (academic_year_id, organisation_id) REFERENCES plannix_academic_years(id, organisation_id) ON DELETE CASCADE",
+        "deleteAction": "CASCADE",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_academic_years",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_timelines_organisation_id_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (organisation_id) REFERENCES plannix_organisations(id) ON DELETE CASCADE",
+        "deleteAction": "CASCADE",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_organisations",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_timelines_pkey",
+        "type": "p",
+        "deferrable": false,
+        "definition": "PRIMARY KEY (id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_timelines_id_organisation_id_academic_year_key",
+        "type": "u",
+        "deferrable": false,
+        "definition": "UNIQUE (id, organisation_id, academic_year_id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_timelines_id_organisation_id_key",
+        "type": "u",
+        "deferrable": false,
+        "definition": "UNIQUE (id, organisation_id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      }
+    ],
+    "publicGrants": null
+  },
+  {
+    "rls": true,
+    "owner": "postgres",
+    "table": "plannix_schedule_versions",
+    "grants": {
+      "anon": null,
+      "service_role": null,
+      "authenticated": [
+        "SELECT"
+      ]
+    },
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "timeline_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "organisation_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "effective_from",
+        "type": "date",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "cadence",
+        "type": "smallint",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "anchor_monday",
+        "type": "date",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "sealed",
+        "type": "boolean",
+        "default": "false",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "default": "clock_timestamp()",
+        "identity": "",
+        "nullable": false
+      },
+      {
+        "name": "actor_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "nullable": false
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX plannix_schedule_versions_id_timeline_id_organisation_id_key ON public.plannix_schedule_versions USING btree (id, timeline_id, organisation_id)",
+      "CREATE UNIQUE INDEX plannix_schedule_versions_pkey ON public.plannix_schedule_versions USING btree (id)",
+      "CREATE UNIQUE INDEX plannix_schedule_versions_timeline_id_effective_from_key ON public.plannix_schedule_versions USING btree (timeline_id, effective_from)"
+    ],
+    "forceRls": false,
+    "policies": [
+      {
+        "name": "p1_read",
+        "check": null,
+        "roles": [
+          "authenticated"
+        ],
+        "using": "\nCASE\n    WHEN (organisation_id = ANY (( SELECT private.plannix_schedule_staff_orgs() AS plannix_schedule_staff_orgs)::uuid[])) THEN true\n    ELSE private.plannix_schedule_can_read(organisation_id, NULL::uuid, timeline_id)\nEND",
+        "command": "SELECT"
+      }
+    ],
+    "triggers": [
+      {
+        "name": "p1_guard",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_guard BEFORE INSERT OR DELETE OR UPDATE ON public.plannix_schedule_versions FOR EACH ROW EXECUTE FUNCTION private.plannix_schedule_guard()"
+      },
+      {
+        "name": "p1_no_truncate",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER p1_no_truncate BEFORE TRUNCATE ON public.plannix_schedule_versions FOR EACH STATEMENT EXECUTE FUNCTION private.plannix_schedule_guard()"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "plannix_schedule_versions_anchor_monday_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((EXTRACT(isodow FROM anchor_monday) = (1)::numeric))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_versions_cadence_check",
+        "type": "c",
+        "deferrable": false,
+        "definition": "CHECK ((cadence = ANY (ARRAY[1, 2])))",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_versions_timeline_id_organisation_id_fkey",
+        "type": "f",
+        "deferrable": false,
+        "definition": "FOREIGN KEY (timeline_id, organisation_id) REFERENCES plannix_schedule_timelines(id, organisation_id) ON DELETE CASCADE",
+        "deleteAction": "CASCADE",
+        "updateAction": "NO ACTION",
+        "referencedTable": "plannix_schedule_timelines",
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_versions_pkey",
+        "type": "p",
+        "deferrable": false,
+        "definition": "PRIMARY KEY (id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_versions_id_timeline_id_organisation_id_key",
+        "type": "u",
+        "deferrable": false,
+        "definition": "UNIQUE (id, timeline_id, organisation_id)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      },
+      {
+        "name": "plannix_schedule_versions_timeline_id_effective_from_key",
+        "type": "u",
+        "deferrable": false,
+        "definition": "UNIQUE (timeline_id, effective_from)",
+        "deleteAction": null,
+        "updateAction": null,
+        "referencedTable": null,
+        "initiallyDeferred": false
+      }
+    ],
+    "publicGrants": null
+  }
+]
