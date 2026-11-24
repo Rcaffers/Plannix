@@ -257,6 +257,7 @@ function mapBatch(row) {
 }
 
 function mappedError(error, operation) {
+  if (error?.code === 'P2001') return publicError(422, 'This planner uses protected scheduling. Refresh and use schedule publication; this legacy save was not applied.');
   if (error?.code === '40001') return publicError(409, 'Timetable sessions changed since they were loaded. Reload and try again.');
   if (error?.code === '23514' && error.message === 'TIMETABLE_CLASS_FREQUENCY_EXCEEDED') return publicError(409, 'A class exceeds its allowed recurring frequency.');
   if (error?.code === '23514' && /Archived rooms/.test(error.message || '')) return publicError(422,'This room is archived. Choose an active room or explicitly select No room.');

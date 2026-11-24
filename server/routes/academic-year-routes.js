@@ -206,6 +206,7 @@ export function registerAcademicYearRoutes({
         target_end_date: input.endDate,
         target_holidays: input.holidays,
       });
+      if (error?.code === 'P2001') throw publicError(422, 'This planner uses protected scheduling. Refresh and use schedule publication; this legacy save was not applied.');
       if (error?.code === 'P1002') {
         throw publicError(409, 'Academic-year dates would exclude existing events. Move or remove those events before changing the dates.');
       }

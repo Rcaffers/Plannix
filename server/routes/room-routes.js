@@ -70,6 +70,7 @@ export function registerRoomRoutes({ app, requireAuth = requireSupabaseAuth, cre
     // One user-scoped RPC transaction; session references reject the whole operation.
     // Domain errors use 422; 409 remains reserved for authentication mismatches.
     const result = await client.rpc('plannix_delete_room', { target_organisation_id: org, target_room_id: req.params.id });
+    if (result.error?.code === 'P2001') throw fail(422, 'This planner uses protected scheduling. Refresh and use schedule publication; this legacy save was not applied.');
     if (result.error?.code === '23503') throw fail(422, 'This room is assigned to a timetable lesson. Remove those assignments before deleting it; class defaults have not changed.');
     if (result.error?.code === '42501') throw fail(403, 'You do not have permission to delete this room.');
     if (result.error?.code === 'P0002') throw fail(404, 'Room was not found or access changed.');

@@ -155,6 +155,7 @@ function mapLayout(row) {
 }
 
 function mappedError(error, operation) {
+  if (error?.code === 'P2001') return publicError(422, 'This planner uses protected scheduling. Refresh and use schedule publication; this legacy save was not applied.');
   if (error?.code === '40001') return publicError(409, 'Timetable layout changed since it was loaded. Reload and try again.');
   if (error?.code === '23503' && error.message === 'TIMETABLE_LAYOUT_WEEK_IN_USE') return publicError(409, 'Week B contains timetable sessions and cannot be removed.');
   if (error?.code === '23503' && error.message === 'TIMETABLE_LAYOUT_PERIOD_IN_USE') return publicError(409, 'A period containing timetable sessions cannot be removed.');

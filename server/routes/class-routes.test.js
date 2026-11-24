@@ -463,3 +463,14 @@ test('class room fields validate omission, null and UUID without accepting extra
   }
   assert.throws(()=>validateClassBody({...base,entries:base.entries.map(entry=>({...entry,defaultRoomId:'invalid'}))}));
 });
+
+
+test('protected-planner rejection is a domain error, not a session mismatch', async () => {
+  const harness = await createHarness({ rpcResult: { error: { code: 'P2001', message: 'PLANNER_LEGACY_SAVE_BLOCKED' } } });
+  try {
+    const r = await fetch(`${harness.baseUrl}/api/classes`, { method: 'PUT', headers: headers(), body: JSON.stringify(validBody()) });
+    assert.equal(r.status, 422);
+    assert.match((await r.json()).message, /use schedule publication/);
+    assert.equal(harness.rpcCalls.length, 1);
+  } finally { await harness.close(); }
+});

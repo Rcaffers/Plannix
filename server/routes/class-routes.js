@@ -123,6 +123,7 @@ function dataError(message, statusCode = 500) {
 }
 
 function mapRpcError(error) {
+  if (error?.code === 'P2001') return publicError(422, 'This planner uses protected scheduling. Refresh and use schedule publication; this legacy save was not applied.');
   if (error?.code === '40001') {
     return dataError('Classes changed since they were loaded. Reload and try again.', 409);
   }

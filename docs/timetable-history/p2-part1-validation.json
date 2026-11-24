@@ -1,0 +1,79 @@
+{
+  "kind": "P2-Part1-release-gate-closed-not-live-protection",
+  "base": "ee4c40ec01165d9f946fd520439a91657b0f6860",
+  "suites": {
+    "foundation.sql": 71,
+    "../timetable-p2/contracts.sql": 65,
+    "cycle-rule-required.sql": 9,
+    "resources-metadata.sql": 31,
+    "../../supabase/tests/rooms_foundation.test.sql": 172,
+    "../../supabase/tests/timetable_session_persistence.test.sql": 84
+  },
+  "migrationsApplied": 47,
+  "changedExistingDefinitions": [
+    "plannix_apply_timetable_session_batch(uuid,uuid,uuid,bigint,jsonb)",
+    "plannix_delete_room(uuid,uuid)",
+    "plannix_remove_dated_timetable_override(uuid,uuid,uuid,date,bigint)",
+    "plannix_save_academic_year(uuid,uuid,text,date,date,jsonb)",
+    "plannix_save_classes(uuid,uuid,bigint,jsonb)",
+    "plannix_save_timetable_layout(uuid,uuid,uuid,bigint,jsonb)",
+    "private.plannix_reconcile_session_collection(uuid,uuid,uuid,uuid,jsonb)",
+    "private.plannix_schedule_guard()"
+  ],
+  "addedColumns": [
+    "public.plannix_schedule_selection.effective_from"
+  ],
+  "permissions": {
+    "policiesAdded": 0,
+    "policiesChanged": 0,
+    "policiesRemoved": 0,
+    "existingTableGrantsUnchanged": 112,
+    "rolesCompared": 31
+  },
+  "workloads": {
+    "days": 340,
+    "occurrences": 1464,
+    "storedBytes": 2187264,
+    "meanReadMs": 4.05008,
+    "hundredReadsMs": 405.008,
+    "allocationWallMs": 572.1970080000034,
+    "authenticatedReadWallMs": 216.03979199998946,
+    "meanAuthenticatedReadMs": 11.4355,
+    "concurrency": {
+      "staleWaiterRejected": true,
+      "lockWaitBounded": true,
+      "noPartialRevisionOnTimeout": true,
+      "explicitFreshAttemptAfterReleasePassed": true,
+      "boundaryRecheckedAfterLockWait": true
+    }
+  },
+  "p2Races": {
+    "authorizationRecheckedAfterLock": true,
+    "legacyCutoverRecheckedAfterLock": true,
+    "failedActivationLeavesLegacyRpcUsable": true,
+    "legacyFirstInvalidatesPreview": true,
+    "legacyNonOwnerAdminSerialized": true,
+    "futureActivationAllowsLegacySave": true,
+    "effectiveDateFencesLegacyRpcWithoutJob": true,
+    "competingActivationOneSelector": true,
+    "competingPublicationOneWinner": true,
+    "concurrentDuplicateOneVersion": true,
+    "changedRequestIdRejected": true,
+    "lockTimeoutNoPartialWrites": true,
+    "LondonBoundaryRecheckedAfterWait": true
+  },
+  "httpPassed": true,
+  "accountErasurePassed": true,
+  "passed": true,
+  "cleanupVerified": true,
+  "reviewBase": "ee4c40ec01165d9f946fd520439a91657b0f6860",
+  "sqlAssertions": 432,
+  "existingNodeChecks": 108,
+  "layoutCompatibilityChecks": 2,
+  "artifactDirectory": "/private/tmp/plannix-p2-review-final",
+  "productionAccess": false,
+  "activationReleased": false,
+  "reviewVerdict": "Part 1 fixes validated; no remaining Part 1 blocker. Release gates still closed.",
+  "migrationSha256": "91e7c3ff552ae63de5cd9217a9b5b30c35df8e2752d2b360d620684f7c0f0861",
+  "httpEvidence": "Real loopback HTTP and disposable authenticated SQL; synthetic provider/session repository and SQL transport. PostgREST and fresh signup remain release checks."
+}

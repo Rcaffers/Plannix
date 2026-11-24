@@ -1,0 +1,7 @@
+# P2 Part 1 disposable verification
+
+Run `python3 scripts/test-timetable-p2-db.py --output /private/tmp/plannix-p2-review` with the repository's pinned Supabase CLI 2.114.0, Docker and installed Node dependencies. No existing project/database URL is accepted; the runner sanitizes its environment, creates a unique unlinked local project, replays 47 migrations in a network-none PostgreSQL container, then removes the exact resources it created. Do not run against an existing database.
+
+`contracts.sql` exercises clean-start/date/receipt/fence/role rules in a rolled-back pgTAP transaction. `races.py` uses real independent sessions, deterministic held-lock points and public user-scoped RPCs. The runner reuses the P1 cycle/metadata/volume/clock/identity and legacy room/session suites unchanged. It compares base vs new policies and effective table/column grants for every existing non-system table/role before fixtures, then runs real loopback HTTP/security middleware against that database in both authentication modes. Only auth provider/cookie repository and the SQL-to-Supabase transport are synthetic. It does not run GoTrue email signup or render the future P3 UI; the P4 gate is in the release plan.
+
+No production target is linked. The disposable gate is enabled solely inside fixtures. Output contains synthetic data only; do not substitute real lesson contents. Sequence gaps after rolled-back preview validation are expected PostgreSQL behaviour. Passing this suite is not activation authorization or live historical protection.
