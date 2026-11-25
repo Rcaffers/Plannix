@@ -1,0 +1,191 @@
+{
+  "kind": "P3-Part2-publication-reconciliation-not-live-protection",
+  "base": "8bf0697e12c79f8937144d007b46018bec648982",
+  "suites": {
+    "foundation.sql": 71,
+    "../timetable-p2-part2/contracts.sql": 68,
+    "../timetable-p3-part1/contracts.sql": 85,
+    "../timetable-p3-part2/contracts.sql": 65,
+    "cycle-rule-required.sql": 9,
+    "resources-metadata.sql": 31,
+    "../../supabase/tests/rooms_foundation.test.sql": 172,
+    "../../supabase/tests/timetable_session_persistence.test.sql": 84
+  },
+  "migrationsApplied": 50,
+  "changedExistingDefinitions": [
+    "plannix_commit_schedule(uuid,uuid,uuid,text)",
+    "plannix_preview_schedule(uuid,uuid,uuid,text,bigint,bigint,jsonb)",
+    "private.plannix_p1_allocate(uuid,bigint,date,integer,date,jsonb,jsonb,jsonb)",
+    "private.plannix_p3_raw_preview(uuid,uuid,uuid,text,bigint,bigint,jsonb)"
+  ],
+  "addedColumns": [
+    "private.plannix_schedule_draft_previews.reconciliation"
+  ],
+  "permissions": {
+    "policiesAdded": 0,
+    "policiesChanged": 0,
+    "policiesRemoved": 0,
+    "existingTableGrantsUnchanged": 123,
+    "rolesCompared": 31
+  },
+  "workloads": {
+    "days": 339,
+    "occurrences": 1458,
+    "storedBytes": 3375104,
+    "meanReadMs": 4.10882,
+    "hundredReadsMs": 410.882,
+    "allocationWallMs": 1074.3224359999886,
+    "authenticatedReadWallMs": 223.9068199999963,
+    "meanAuthenticatedReadMs": 11.9514,
+    "concurrency": {
+      "staleWaiterRejected": true,
+      "lockWaitBounded": true,
+      "noPartialRevisionOnTimeout": true,
+      "explicitFreshAttemptAfterReleasePassed": true,
+      "boundaryRecheckedAfterLockWait": true
+    }
+  },
+  "draftRaces": {
+    "competingDraftSavesOneWinner": true,
+    "identicalSavesOneRevision": true,
+    "competingPublicationsOneWinner": true,
+    "draftEditInvalidatesPreview": true,
+    "LondonDateRecheckedAfterLock": true,
+    "authorizationRecheckedAfterLock": true,
+    "noFailedRequestReceipt": true,
+    "noLeakedContext": true,
+    "releaseGateClosed": true
+  },
+  "reconciliationRaces": {
+    "previewLockTimeoutSeconds": 2.231,
+    "previewTimeoutPreservesSavedDraft": true,
+    "timedOutDuplicateRecoveredByStatusOnly": true,
+    "pendingReceiptAbsenceIsNotFailure": true,
+    "reconciliationPreviewWallSeconds": 3.081,
+    "publicationCommitWallSeconds": 2.611,
+    "plannedOccurrenceCount": 1440,
+    "contentFirstInvalidatesWaitingPublication": true,
+    "concurrentDuplicateOnePublicationAndReceipt": true,
+    "continuingPlanPreserved": true,
+    "duplicateRaceSeconds": 4.823
+  },
+  "httpPassed": true,
+  "accountErasurePassed": true,
+  "totalSqlAssertions": 585,
+  "passed": true,
+  "cleanupVerified": true,
+  "verifiedOn": "2026-11-25",
+  "worktree": "/private/tmp/plannix-timetable-p3-part2",
+  "branch": "feature/timetable-p3-part2",
+  "existingApiAuthClientChecks": 118,
+  "httpTestResults": 3,
+  "httpSkipped": 0,
+  "supportedSavedDraftLayoutVariants": 2,
+  "newTables": [],
+  "newPublicFunctions": [],
+  "newPrivateFunctions": [
+    "private.plannix_p32_slots(uuid,jsonb)",
+    "private.plannix_p32_review(uuid,jsonb,jsonb)",
+    "private.plannix_p32_apply(uuid,uuid,date)",
+    "private.plannix_p32_rebind(uuid,uuid,date)",
+    "private.plannix_p3_context_document(uuid,bigint)"
+  ],
+  "prototypeAudit": "Incomplete, earlier membership lookup denied 403; no hosted request in P3.2",
+  "actualPostgrestTested": false,
+  "freshSignupTested": false,
+  "frontendImplemented": false,
+  "productionAccess": false,
+  "activated": false,
+  "committed": false,
+  "remainingEstimatePersonDays": {
+    "P3_3_to_P3_6": [
+      12,
+      20
+    ],
+    "P4": [
+      3,
+      5
+    ],
+    "optionalCutoverBackend": [
+      3,
+      5
+    ],
+    "optionalCutoverUI": [
+      1,
+      2
+    ]
+  },
+  "artifacts": "/private/tmp/plannix-p3-part2-review-final2",
+  "migrationSha256": "2565ff3ead0bdeb62a9079d183cd93d49b18e2d6b682dce197a0932b58bcc133",
+  "review": {
+    "beforeArtifacts": "/private/tmp/plannix-p3-part2-review-before",
+    "beforeAssertionsFailed": 3,
+    "beforeRunNonzero": true,
+    "schemaChangedDuringReview": false,
+    "existingPolicyOrGrantChangesDuringReview": false,
+    "findingsCorrected": [
+      "removed earlier-baseline series bypass",
+      "retention upsert transient placement and repeated-cancel guards",
+      "removed untyped prototype bypass",
+      "stale-preview error context",
+      "preview timeout/network receipt instructions"
+    ],
+    "oldMidnightFixtureBarrierCorrected": true
+  },
+  "whitespacePassed": true,
+  "secretScanPassed": true,
+  "indexEmpty": true,
+  "changedFileCount": 12,
+  "files": {
+    "docs/timetable-history/p3-part2.md": {
+      "sha256": "af0a3057d5800a9f9f5322abd6ad9de00c452bd32e4fffe764c00b4e44ce1fea",
+      "mode": 420
+    },
+    "docs/timetable-history/p3-plan.md": {
+      "sha256": "9ab927b2be551b361503ddd12bde5fe14ddc5fe4c9ce9d69b0ff32883a210775",
+      "mode": 420
+    },
+    "docs/timetable-history/release-plan.md": {
+      "sha256": "64f40a92990ea00a0f6c3bd905f0986f4027fa94a53a62679dd80f2347a8f641",
+      "mode": 420
+    },
+    "scripts/test-timetable-p3-part2-db.py": {
+      "sha256": "51ebcb627f29fb30a0021a361d881dd70b20a0ff62dd7a10b4f8e83fad0de361",
+      "mode": 420
+    },
+    "server/routes/schedule-reconciliation-routes.database.test.js": {
+      "sha256": "962e858ebc3a4c3718cb346a8f92bd5c01b902a99f9a2cd3d9e53d4054492271",
+      "mode": 420
+    },
+    "server/routes/schedule-routes.js": {
+      "sha256": "44592323f27a533a2f079bd249b4eda3abc7f55362618b58c0b0dce0d128031c",
+      "mode": 420
+    },
+    "supabase/migrations/20261125130000_add_publication_reconciliation.sql": {
+      "sha256": "2565ff3ead0bdeb62a9079d183cd93d49b18e2d6b682dce197a0932b58bcc133",
+      "mode": 420
+    },
+    "tests/timetable-p3-part2/README.md": {
+      "sha256": "84c93ff7bb9ff3241a11367acf1a7aeff403fa76dd342f5f11bcc60787ca40ee",
+      "mode": 420
+    },
+    "tests/timetable-p3-part2/catalog.sql": {
+      "sha256": "dbb53b8c23779908f33dc214a664c494ac631eded07ee2168e97e1f25d8bdf94",
+      "mode": 420
+    },
+    "tests/timetable-p3-part2/contracts.sql": {
+      "sha256": "fbabfda1b6cf22f0b24ba01740a26fb14224e41486a82f3f5c34d491e1f827c8",
+      "mode": 420
+    },
+    "tests/timetable-p3-part2/workloads.py": {
+      "sha256": "50198601a02c57e64beb0b68b9aee332efca4db4ac6ed35895bcbc5792f624db",
+      "mode": 420
+    }
+  },
+  "commitPreparation": {
+    "documentationOnlyHandoff": true,
+    "teacherWordingAndTest": "docs/timetable-history/p3-plan.md",
+    "runtimeMigrationAndTestsMatchSourceReview": true,
+    "P3_3Started": false
+  }
+}

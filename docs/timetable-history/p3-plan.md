@@ -1,6 +1,6 @@
 # P3 implementation plan and launch ownership
 
-Plan baseline: exact local commit `6b6457823651c4900bc14283c26f450516f15089`, parent `68a0f8e95065560a5394adc791c04c8f16e63525`. Updated 25 November 2026. Only P3.1 is authorized for implementation in the isolated `feature/timetable-p3-part1` worktree. No launch date, production migration, activation, cleanup, commit or push is authorized. Existing permissions/personal-organisation authority remain unchanged.
+Plan baseline: exact local commit `6b6457823651c4900bc14283c26f450516f15089`, parent `68a0f8e95065560a5394adc791c04c8f16e63525`. Updated 25 November 2026. P3.1 is committed at `8bf0697e12c79f8937144d007b46018bec648982`. P3.2 reconciliation contracts are authorized only in the isolated `feature/timetable-p3-part2` worktree from that exact commit. No launch date, production migration, activation, cleanup, commit or push is authorized. Existing permissions/personal-organisation authority remain unchanged.
 
 ## Separately reviewable parts
 
@@ -60,4 +60,39 @@ Extend the existing fresh unlinked database + real new signup/mail-confirmation/
 5. Completion/review of the existing test-account prototype audit and actual production read-only permission preflight after separately authorized migration but before activation. A blocked audit is not a passing gate.
 6. Existing stale/uncertain-save, London/DST boundary, horizon/rollover, auth-retirement backup/restore and version-aware rollback checks.
 
-No real user invitation, launch date or activation until all applicable gates are reviewed. This document updates later-stage requirements only; it does not authorize implementation beyond P3.1.
+No real user invitation, launch date or activation until all applicable gates are reviewed. This document updates later-stage requirements only; later parts require separate implementation authorization.
+
+## P3.2 handoff
+
+P3.2 implements draft-bound continuing-lesson preservation and explicit cancelled retention for removed content. P3.3 owns the screen, teacher comprehension and return-to-edit journey. Its candidate sends the exact saved draft ID/revision and optional `decisions: [{occurrenceId, choice: "retain_cancelled"}]`; do not manufacture replacement IDs or infer a continuation from a matching slot/name. A decision must address an occurrence flagged by that preview; use a new preview ID after deciding or editing. A blocked report is not a publishable candidate. Recheck/review after any stale response; recover uncertain writes with the original receipt ID. The raw diagnostic `/conflicts` endpoint is not the authoritative publishability result.
+
+P3.3–P3.6 allowance: 12–20 days; P4 remains 3–5, total 15–25 plus review/operator time. No extra reconciliation backend allowance is added. Cutover management, prototype audit completion, P3.4 draft-created room eligibility, P3.5 worker access inventory and P3.6 personal onboarding remain as above. The release gate stays closed.
+
+## P3.3 slow preview and lock-timeout contract
+
+The observed P3.2 preview is about three seconds for roughly 1,440 personal occurrences, plus browser/network overhead; the database two-second limit is lock waiting, not a two-second total preview deadline. Use an in-progress state and prevent duplicate clicks. No polling, mutation retry or short client timer may turn waiting into a second publication. Record reviewed timings in the P3.2 review evidence.
+
+Preserve the scoped saved draft ID/revision, unsaved local edits and occurrence-ID choice map across busy/stale/error responses. Never replace them with an empty form, clear them on timeout, or display them under another account/year. A preview lock timeout requests no publication and has no durable write request ID: retain inputs, then offer an explicit fresh preview once contention clears. The API distinguishes this from commit timeout; do not ask the teacher to check a nonexistent preview receipt.
+
+Once commit has been sent, retain its original request ID, preview ID, hash and exact reviewed choices. A timeout/lost response is uncertain: check that original receipt explicitly after access recovers. `not_confirmed` can mean the original transaction is still running; do not infer failure, resend, create another request ID, clear choices, or report success. A committed receipt confirms the original operation; reload current server state without overwriting newer unsaved edits. A definite stale/rejected response requires a fresh review. Keep prior choices as provisional local input, show what changed, and reconcile them against the new occurrence list; never transfer a choice to a replacement lesson or silently accept an obsolete selection. P3.3 implements and tests this UI contract; P3.2 supplies SQL/HTTP proofs only.
+
+## P3.3 teacher-facing wording and short acceptance test
+
+Use this wording in P3.3; recorded for handoff only, with no interface implementation in P3.2:
+
+- **Keep as cancelled** — Keep this lesson’s plan and links for reference. The lesson will be marked as cancelled.
+- **Back to draft** — Revise your timetable before publishing.
+- A lesson plan changed since this preview. Refresh the preview to check which lessons are affected.
+- This moved lesson no longer fits the proposed timetable. Review the lesson and its destination period before publishing.
+- Checking your timetable and lesson plans…
+- We couldn’t finish the preview. Your draft and choices are still here. Try preview again.
+- We couldn’t confirm whether your timetable was published. Check publishing status.
+
+Delivery owner: P3.3 implementation engineer; acceptance owner: operator. Invite one or two teachers for a short 20–30-minute session once the interface exists, using only disposable accounts and synthetic plans/URLs. No real invitations or session are performed by this handoff. Let each teacher try the tasks before explaining the intended answers:
+
+1. Preview a change containing a continuing planned lesson, a removed lesson with a plan and links, a URL-only lesson and a moved lesson with an invalid destination. Ask what **Keep as cancelled** will do. Pass when they understand that content remains available for reference, teaching is cancelled, and nothing is deleted or attached to a replacement. Ask them to use **Back to draft**, revise the timetable and return to preview without publishing accidentally.
+2. Keep two explicit retention choices, then use a second disposable session to change one affected lesson’s plan. Show the stale message and ask the teacher to refresh. Preserve the unchanged lesson’s valid choice. Keep the changed choice as provisional input, identify what changed and require review before accepting it again; never transfer a choice to a replacement ID. Verify the teacher can identify the affected lesson and complete the new review.
+3. Delay a preview beyond two seconds and separately inject a lock timeout/lost preview reply. Show **Checking your timetable and lesson plans…** while work continues; the two-second database lock-wait limit is not a preview deadline. After failure, preserve the saved draft reference, unsaved edits and choices, show the supplied preview wording and offer an explicit retry. Ask the teacher to resume without rebuilding their choices. Do not silently retry or clear the form.
+4. Drop a committed publication response. Show the supplied uncertain-publish wording and **Check publishing status**. Check the original request ID before allowing another attempt; an initially `not_confirmed` status is not proof of failure. Resolve the original receipt without replaying the write, creating a new mutation ID or reporting false success. Retain draft/choice state throughout and reload confirmed server state without overwriting newer unsaved edits.
+
+Record completion, the teachers’ explanations, misinterpretations and recovery errors; keep screenshots free of personal content. Correct and retest critical misunderstandings before acceptance. These are P3.3 browser/teacher checks, not checks already satisfied by the P3.2 SQL/HTTP suite. Repeat the accepted journey in P4’s fresh-account rehearsal. P3.3 remains unstarted until separately authorized; the launch date stays unset and release gate closed.
