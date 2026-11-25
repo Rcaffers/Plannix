@@ -6,6 +6,10 @@ const fail = (statusCode, message) => Object.assign(new Error(message), { status
 const keys = (v, allowed) => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).every(k => allowed.includes(k));
 const revision = v => Number.isSafeInteger(v) && v >= 0;
 export function scheduleError(e) {
+  if (e?.code === '40001' && e?.message === 'P3_STALE_DRAFT') return fail(422, 'The saved draft changed. Reload it and review a new preview.');
+  if (e?.code === '22023' && e?.message === 'P3_INCOMPLETE_DRAFT') return fail(422, 'Complete the saved timetable draft before publishing.');
+  if (e?.code === '22023' && e?.message === 'P3_REVIEWED_DRAFT_REQUIRED') return fail(422, 'Publication requires a saved draft ID and revision; settings or closure overrides are not accepted.');
+  if (e?.code === '23514' && e?.message === 'P3_UNBOUND_PROTOTYPE_REVIEW_REQUIRED') return fail(422, 'This prototype timeline needs separate review. No timetable was changed.');
   if (e?.code === '42501') return fail(403, 'Personal Organisation Admin access is required.');
   if (e?.code === '55P03') return fail(503, 'The request is busy and its outcome is unconfirmed. Check request status before any further action.');
   if (e?.code === '40001') return fail(422, 'The schedule or its source changed or is busy. Review a fresh preview.');
@@ -44,7 +48,8 @@ export function registerScheduleRoutes({ app, requireAuth = requireSupabaseAuth,
   }));
   app.post('/api/planner/preview', requireAuth, route(async (req, res) => {
     const b = req.body; scope(b);
-    if (!keys(b, ['academicYearId', 'timelineId', 'previewId', 'action', 'expectedRevision', 'expectedSelectionRevision', 'candidate']) || !uuid(b.timelineId) || !uuid(b.previewId) || !['publish', 'activate'].includes(b.action) || !revision(b.expectedRevision) || !(b.expectedSelectionRevision === null || revision(b.expectedSelectionRevision)) || !keys(b.candidate, b.action === 'activate' ? ['cutoverDate'] : ['effectiveFrom', 'cadence', 'anchorMonday', 'periods', 'lines', 'closures'])) throw fail(400, 'Invalid preview contract.');
+    if (!keys(b, ['academicYearId', 'timelineId', 'previewId', 'action', 'expectedRevision', 'expectedSelectionRevision', 'candidate']) || !uuid(b.timelineId) || !uuid(b.previewId) || !['publish', 'activate'].includes(b.action) || !revision(b.expectedRevision) || !(b.expectedSelectionRevision === null || revision(b.expectedSelectionRevision)) || !keys(b.candidate, b.action === 'activate' ? ['cutoverDate'] : ['draftId', 'draftRevision'])) throw fail(400, 'Invalid preview contract.');
+    if (b.action === 'publish' && (!uuid(b.candidate.draftId) || !revision(b.candidate.draftRevision))) throw fail(400, 'Publication requires a saved draft ID and revision.');
     const r = await rpc(createRequestClient(req.auth), 'plannix_preview_schedule', { target_year: b.academicYearId, target_timeline: b.timelineId, preview_id: b.previewId, action: b.action, expected_revision: b.expectedRevision, expected_selection_revision: b.expectedSelectionRevision, candidate: b.candidate });
     if (!r || r.previewId !== b.previewId || typeof r.candidateHash !== 'string') throw fail(503, 'Could not confirm preview.');
     res.json(r);

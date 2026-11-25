@@ -1,0 +1,184 @@
+{
+  "kind": "P3-Part1-saved-drafts-not-live-protection",
+  "base": "6b6457823651c4900bc14283c26f450516f15089",
+  "suites": {
+    "foundation.sql": 71,
+    "../timetable-p2-part2/contracts.sql": 68,
+    "../timetable-p3-part1/contracts.sql": 85,
+    "cycle-rule-required.sql": 9,
+    "resources-metadata.sql": 31,
+    "../../supabase/tests/rooms_foundation.test.sql": 172,
+    "../../supabase/tests/timetable_session_persistence.test.sql": 84
+  },
+  "migrationsApplied": 49,
+  "changedExistingDefinitions": [
+    "plannix_commit_schedule(uuid,uuid,uuid,text)",
+    "plannix_preview_schedule(uuid,uuid,uuid,text,bigint,bigint,jsonb)",
+    "private.plannix_p1_allocate(uuid,bigint,date,integer,date,jsonb,jsonb,jsonb)"
+  ],
+  "addedColumns": [
+    "public.plannix_schedule_versions.source_draft_id",
+    "public.plannix_schedule_versions.source_draft_revision"
+  ],
+  "permissions": {
+    "policiesAdded": 0,
+    "policiesChanged": 0,
+    "policiesRemoved": 0,
+    "existingTableGrantsUnchanged": 119,
+    "rolesCompared": 31
+  },
+  "workloads": {
+    "days": 339,
+    "occurrences": 1458,
+    "storedBytes": 4128768,
+    "meanReadMs": 4.1932,
+    "hundredReadsMs": 419.32,
+    "allocationWallMs": 1062.2397059999998,
+    "authenticatedReadWallMs": 216.5537569999998,
+    "meanAuthenticatedReadMs": 11.5084,
+    "concurrency": {
+      "staleWaiterRejected": true,
+      "lockWaitBounded": true,
+      "noPartialRevisionOnTimeout": true,
+      "explicitFreshAttemptAfterReleasePassed": true,
+      "boundaryRecheckedAfterLockWait": true
+    }
+  },
+  "draftRaces": {
+    "competingDraftSavesOneWinner": true,
+    "identicalSavesOneRevision": true,
+    "competingPublicationsOneWinner": true,
+    "draftEditInvalidatesPreview": true,
+    "LondonDateRecheckedAfterLock": true,
+    "authorizationRecheckedAfterLock": true,
+    "noFailedRequestReceipt": true,
+    "noLeakedContext": true,
+    "releaseGateClosed": true
+  },
+  "httpPassed": true,
+  "accountErasurePassed": true,
+  "passed": true,
+  "cleanupVerified": true,
+  "verifiedOn": "2026-11-25",
+  "worktree": "/private/tmp/plannix-timetable-p3-part1",
+  "branch": "feature/timetable-p3-part1",
+  "artifacts": "/private/tmp/plannix-p3-part1-review-final",
+  "totalSqlAssertions": 520,
+  "existingApiAuthClientChecks": 108,
+  "supportedLayoutChecks": 2,
+  "httpTestResults": 3,
+  "httpSkipped": 0,
+  "newPrivateTables": [
+    "plannix_schedule_drafts",
+    "plannix_schedule_draft_revisions",
+    "plannix_schedule_draft_identities",
+    "plannix_schedule_draft_previews"
+  ],
+  "newPublicFunctions": [
+    "plannix_save_schedule_draft(uuid,uuid,uuid,bigint,uuid,jsonb)",
+    "plannix_read_schedule_draft(uuid,uuid)"
+  ],
+  "migrationSha256": "e2f89c4306860c47e2b96ffa6cf3253f587673d88ee4f43cf48337762b88fa7a",
+  "prototypeAudit": {
+    "readOnly": true,
+    "methods": [
+      "GET"
+    ],
+    "accountScope": "previously confirmed sole operator Auth UUID",
+    "productionMutations": false,
+    "membershipReadHTTP": 403,
+    "status": "Audit incomplete: scoped account membership unavailable",
+    "errorCode": "42501"
+  },
+  "actualPostgrestTested": false,
+  "freshSignupTested": false,
+  "onboardingChanged": false,
+  "productionMutations": false,
+  "committed": false,
+  "activated": false,
+  "remainingEstimatePersonDays": {
+    "P3_2_to_P3_6": [
+      16,
+      26
+    ],
+    "P4": [
+      3,
+      5
+    ],
+    "optionalCutoverBackend": [
+      3,
+      5
+    ],
+    "optionalCutoverUi": [
+      1,
+      2
+    ]
+  },
+  "initialSignoff": {
+    "sqlAssertions": 498,
+    "migrationSha256": "62a97acafbec0dfc13eef952abb6f9e8417102bc8a9a7e202faac57013a3d9c6",
+    "artifacts": "/private/tmp/plannix-p3-part1-final"
+  },
+  "beforeFixEvidence": "/private/tmp/plannix-p3-part1-review-before",
+  "reviewFixes": [
+    "Full saved document and draft identity/revision bound into candidate digest",
+    "Reject expired or consumed preview ID reuse",
+    "Reject explicit null/string period options while preserving supported layouts"
+  ],
+  "reviewAddedPrivateFunction": "private.plannix_p3_candidate(uuid,bigint)",
+  "productionAccessDuringReview": false,
+  "reviewedFiles": {
+    "docs/timetable-history/p3-part1.md": {
+      "sha256": "74e8a8cd68a6e6520e3e96accea5825017e7472c64b148d3e01a04f882c948c2",
+      "mode": "0o644"
+    },
+    "docs/timetable-history/p3-plan.md": {
+      "sha256": "f0c7e83eff6975ea15a87394920c52d2b098d92d55fa28106b2beace0440650c",
+      "mode": "0o644"
+    },
+    "docs/timetable-history/release-plan.md": {
+      "sha256": "4180d5b1924cb222d6afd5aea9c94a8e3e0b5de0b78539665f22883d9dc05814",
+      "mode": "0o644"
+    },
+    "scripts/test-timetable-p3-part1-db.py": {
+      "sha256": "4b25841557574b9a4342c2a9f848a1027cefcd196b50e7cbd50d6d46d2dcb012",
+      "mode": "0o644"
+    },
+    "server/app.js": {
+      "sha256": "9364f7378159d25843f972512e8e2b419bdc001d0aba2908e840a6cd2a0fcbb7",
+      "mode": "0o644"
+    },
+    "server/routes/schedule-draft-routes.database.test.js": {
+      "sha256": "85954f743759a41a3fe87355cd0a3f279445b16bfb014e871c5c605a3910cf96",
+      "mode": "0o644"
+    },
+    "server/routes/schedule-draft-routes.js": {
+      "sha256": "625d55481dc908a68acb1bbe5777f5e5ff19b5ba714a3f9ee808e5b54a405a55",
+      "mode": "0o644"
+    },
+    "server/routes/schedule-routes.js": {
+      "sha256": "953f2008b069bf22afbab6bd694e13e865ae7c08554cb54839bccb2f0943109a",
+      "mode": "0o644"
+    },
+    "supabase/migrations/20261125120000_add_saved_schedule_drafts.sql": {
+      "sha256": "e2f89c4306860c47e2b96ffa6cf3253f587673d88ee4f43cf48337762b88fa7a",
+      "mode": "0o644"
+    },
+    "tests/timetable-p3-part1/README.md": {
+      "sha256": "69c312a2ce7e6a2047943f2e83cc607f5a0c3d61182921a891e699069c49b9dc",
+      "mode": "0o644"
+    },
+    "tests/timetable-p3-part1/catalog.sql": {
+      "sha256": "b13d33a3b61788ffea762eca2d15f03c214372bd35c8a61b9aacd86bf318280d",
+      "mode": "0o644"
+    },
+    "tests/timetable-p3-part1/contracts.sql": {
+      "sha256": "05f7304d31dd9f3f3dce254163f6bbbbc6cced7859c8f7dd1e0ddb8c83e7c8b6",
+      "mode": "0o644"
+    },
+    "tests/timetable-p3-part1/workloads.py": {
+      "sha256": "b043107f577d65b1865d7ba31f70d5d90be5c7c97b3d01179c783cbdb03a6755",
+      "mode": "0o644"
+    }
+  }
+}
