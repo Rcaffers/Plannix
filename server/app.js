@@ -19,6 +19,7 @@ import { registerAiConnectionRoutes } from './routes/ai-connection-routes.js';
 import { registerAccountRoutes } from './routes/account-routes.js';
 import { registerAcademicYearRoutes } from './routes/academic-year-routes.js';
 import { registerEventRoutes } from './routes/event-routes.js';
+import { registerLessonEditRoutes } from './routes/lesson-edit-routes.js';
 import { registerScheduleRoutes } from './routes/schedule-routes.js';
 import { registerRoomRoutes } from './routes/room-routes.js';
 import { registerClassRoutes } from './routes/class-routes.js';
@@ -132,6 +133,7 @@ registerEventRoutes({ app });
 registerClassRoutes({ app });
 registerRoomRoutes({ app });
 registerScheduleRoutes({ app });
+registerLessonEditRoutes({ app });
 if (env.authMode === 'server') registerServerAuthMembershipRoutes({ app,
   requireAuth: getServerAuthRuntime().requireAuth });
 registerTimetableLayoutRoutes({ app });

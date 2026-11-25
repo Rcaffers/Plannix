@@ -1,0 +1,11 @@
+# Disposable lesson-edit tests
+
+Run `python3 scripts/test-timetable-p2-part2-db.py --output /private/tmp/plannix-part2-review` with the pinned Supabase CLI 2.114.0, Docker and installed Node dependencies. The runner creates a unique, unlinked local database, disconnects it from networks/ports, replays 48 migrations and verifies cleanup. No .env, existing DB URL or linked project is used.
+
+`contracts.sql` covers individual plans/resources, payload shifts, gaps/no-ops/eight-week bounds, cancellation/supersession, typed period moves/swaps, archived rooms and role restrictions. `workloads.py` uses separate real transactions for CAS, duplicate requests, slot competition, independent exclusion-constraint contention, resource additions after preview, partial-write rollback, archive races, midnight lock waits and completed-original-date preservation for a lesson moved ahead.
+
+The runner retains all Part 1 and P1 regression suites. Its two explicit P1 fixture adapters account for the added revision table and replace an old colliding test move with a free typed destination; it never disables collision protection. No committed test file is rewritten. Lesson-edit and Part 1 logs have distinct names.
+
+The HTTP tests use both shipped auth middleware paths and real authenticated disposable SQL. Provider identities/session storage and SQL transport are synthetic. They do not replace P4's actual PostgREST, signup/email-confirmation and rendered browser journey. No real notification worker is started. The release gate is changed only in disposable Part 1 fixtures and the entire database is discarded.
+
+`review.sql` reuses the existing rolled-back setup/helpers through the runner. It covers cancelled/superseded pull destinations, the ninth-week boundary, blank-plan publication feedback, cross-version typed moves/collisions, fault-injected final publication exclusion/rollback, and a real Settings-shaped INSET save explicitly mapped to a closure candidate. Its last assertion characterises the current P3 gap: saved school dates are not automatically merged into an omitted candidate closure list. That assertion does not certify the Settings/publication integration. The publication fault injection writes only an owner-only disposable occupancy row to prove the hard guard; app roles cannot perform that write.
