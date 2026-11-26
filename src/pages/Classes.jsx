@@ -10,7 +10,7 @@ import { useClasses } from '../context/ClassContext';
 import { TIMETABLE_CYCLE } from '../utils/timetableLayout';
 import './Classes.css';
 
-export default function Classes() {
+export default function Classes({ draftRooms = null }) {
   const location = useLocation();
   const isInputPage = location.pathname === '/classes/input';
   const { layout } = useTimetableLayout();
@@ -31,11 +31,12 @@ export default function Classes() {
     save,
     reload,
   } = useClasses();
-  const rooms = useRooms(roomScope, !isInputPage && !!roomScope?.userId && !!roomScope?.organisationId, { afterRemove: () => roomScope?.academicYearId ? reload() : true });
+  const liveRooms = useRooms(roomScope, !draftRooms && !isInputPage && !!roomScope?.userId && !!roomScope?.organisationId, { afterRemove: () => roomScope?.academicYearId ? reload() : true });
+  const rooms = draftRooms || liveRooms;
   const [inputWeek, setInputWeek] = useState(1);
 
   useEffect(() => {
-    if (!dirty) return undefined;
+    if (!dirty || draftRooms) return undefined;
     const warn = (event) => {
       event.preventDefault();
       event.returnValue = '';
@@ -52,7 +53,7 @@ export default function Classes() {
       window.removeEventListener('beforeunload', warn);
       document.removeEventListener('click', protectNavigation);
     };
-  }, [dirty]);
+  }, [dirty, draftRooms]);
 
   function updateEntry(index, patch) {
     updateEntries((current) => {
@@ -251,7 +252,7 @@ export default function Classes() {
                   Save classes
                 </button>
               </div>
-              {saved ? <p className="classes-saved visually-hidden" role="status">Classes saved.</p> : null}
+              {saved ? <p className={draftRooms?"classes-saved":"classes-saved visually-hidden"} role="status">Classes saved.</p> : null}
             </form>
           </>
         )}

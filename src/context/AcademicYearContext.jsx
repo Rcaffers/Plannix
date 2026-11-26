@@ -158,3 +158,6 @@ export function useAcademicYear() {
   if (!ctx) throw new Error('useAcademicYear must be used within AcademicYearProvider');
   return ctx;
 }
+
+// Scoped draft adapters reuse the current screens without changing global live readers.
+export function AcademicYearContextValue({ value, children }) { return <AcademicYearContext.Provider value={value}>{children}</AcademicYearContext.Provider>; }

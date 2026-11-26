@@ -125,3 +125,6 @@ export function useTimetableLayout() {
   if (!ctx) throw new Error('useTimetableLayout must be used within TimetableLayoutProvider');
   return ctx;
 }
+
+// Scoped draft adapters reuse the current screens without changing global live readers.
+export function TimetableLayoutContextValue({ value, children }) { return <TimetableLayoutContext.Provider value={value}>{children}</TimetableLayoutContext.Provider>; }

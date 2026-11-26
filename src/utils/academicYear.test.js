@@ -54,7 +54,7 @@ test('context and UI include stale-response, explicit-save, switching and cleanu
   assert.doesNotMatch(context, /catch\(\(\) => \{\}\)/);
   // The rendered Academic Year fixture verifies that a dirty draft or AI review
   // blocks navigation with one prompt. Keep this wiring check independent of copy.
-  assert.match(page, /const approveDiscard = useCallback\(\(\) => !\(draftDirtyRef\.current \|\| aiReviewDirtyRef\.current\)\s*\|\| window\.confirm\(/);
+  assert.match(page, /academicYearNeedsConfirmation\(draftMode,draftDirtyRef\.current,aiReviewDirtyRef\.current\)/);
   assert.match(page, /onReviewDirtyChange=\{onAiReviewDirtyChange\}/);
   assert.match(page, /if \(draftDirtyRef\.current \|\| aiReviewDirtyRef\.current\) \{ event\.preventDefault\(\)/);
   assert.match(page, /disabled=\{isSaving \|\| isLoading\}/);
@@ -81,3 +81,5 @@ test('manual holidays reject normalized duplicates across categories and count b
   plan.holidays.push({ ...holiday, id: 'extra' });
   assert.match(validateAcademicYearDraft(plan), /100/);
 });
+
+test('recovered draft fields do not prompt discard, while transient AI suggestions still do',async()=>{const {academicYearNeedsConfirmation:needs}=await import('./academicYear.js');assert.equal(needs(true,true,false),false);assert.equal(needs(true,false,true),true);assert.equal(needs(true,true,true),true);assert.equal(needs(false,true,false),true);assert.equal(needs(false,false,false),false);});

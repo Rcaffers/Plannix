@@ -340,3 +340,6 @@ export function useTimetableSessions() {
   if (!value) throw new Error('useTimetableSessions must be used within TimetableSessionProvider');
   return value;
 }
+
+// Scoped draft adapters reuse the current screens without changing global live readers.
+export function TimetableSessionContextValue({ value, children }) { return <TimetableSessionContext.Provider value={value}>{children}</TimetableSessionContext.Provider>; }

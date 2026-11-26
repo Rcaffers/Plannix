@@ -22,7 +22,7 @@ function ensureRegistration(d) {
   return d.registration && typeof d.registration === 'object' ? d.registration : { ...DEFAULT_REGISTRATION };
 }
 
-export default function Settings({ userId }) {
+export default function Settings({ userId, draftMode = false }) {
   const {
     draft, setDraft, resetLayout, save: saveLayout, reload: reloadLayout,
     dirty: layoutDirty, isPersisted, loadedAcademicYearId, isLoading: isLayoutLoading, isSaving: isLayoutSaving,
@@ -106,7 +106,7 @@ export default function Settings({ userId }) {
         <h1 className="settings-title">Settings</h1>
         <SettingsSubnav />
         <p className="settings-lead">
-          Configure the sample timetable: teaching periods, optional registration, breaks, lunch, and week cycle. Teaching
+          Configure the timetable: teaching periods, optional registration, breaks, lunch, and week cycle. Teaching
           periods are placed in order from the school-day start, skipping over registration, breaks, and lunch at the times
           you set. All rows are sorted by start time for the grid.
         </p>
@@ -361,7 +361,7 @@ export default function Settings({ userId }) {
               Reload saved layout
             </button>
           </div>
-          {layoutSuccess ? <p className="settings-saved visually-hidden" role="status">{layoutSuccess}</p> : null}
+          {layoutSuccess ? <p className={draftMode?"settings-saved":"settings-saved visually-hidden"} role="status">{layoutSuccess}</p> : null}
           {layoutError && layoutError !== 'Enter a timetable name before saving.' ? <p className="settings-error" role="alert">{layoutError}</p> : null}
           {layoutError && layoutRequestReference ? <p className="settings-hint">Support reference: <code>{layoutRequestReference}</code></p> : null}
         </form>

@@ -1,0 +1,56 @@
+# Timetable date-rule assessment and implementation status
+
+Implementation approved in the subsequent request and completed for review in P3.3. The original assessment below is retained as the design reference; its stop-before-implementation text is historical. See `p3-date-rules.md` for current behaviour, evidence and remaining consumer gates.
+
+25 November 2026. Assessed against the P3.3 worktree based on `9084623e29a8ecceae636fc874044debc152b35e`. No runtime, migration or date-picker change in this assessment. The latest request supersedes the earlier future-Monday-only requirement for later publications. Launch date unset; release gate closed.
+
+## Requested contract
+
+First publication of a genuinely empty new-model planner starts on the academic-year start saved in Settings, even midweek or in the past. Allocate eligible occurrences through its frozen horizon with blank planning (no fabricated plan/resource records), saved closures and the established A/B phase. This is initialization of an empty schedule, not permission to rewrite existing historical lessons.
+
+Later publications use a teacher-selected literal date strictly after server London today and after the last published boundary, within the horizon; it may be midweek. No ordinary retrospective or same-day schedule publication. Versions remain append-only. Timetable coverage start and the planner's go-live selection date are distinct.
+
+## What the source currently does
+
+- P2 raw preview and commit reject anything except a future Monday. P3 draft-bound wrappers/delegates retain these checks. Direct RPC validation must change together with HTTP/UI validation.
+- The P1 version guard forbids past first versions, requires future Mondays after the first, and occurrence insertion forbids past baseline dates. A narrow first-initialization exception is necessary at both levels; relaxing a route alone cannot work safely.
+- The allocator already starts iteration on the Monday containing `effective`. P3.2 `plannix_p32_slots` instead starts seven-day iteration on `effective` itself. On a Wednesday it would generate Wednesday nominal weeks and wrong day offsets, disagreeing with the allocator and Monday-only identity constraint.
+- Occurrences are unique by timeline/series/nominal Monday. Reconciliation and upsert use this identity. Mon/Tue rows must never be updated merely because the new candidate has the same series/week key.
+- A/B phase is calculated from anchor/cadence and each version's closure set. Merely retaining the anchor is insufficient if a newer draft changes closure history or the anchor itself. Historical closure edits must not retroactively change phase.
+- Activation preview/commit require cutover to equal the first published effective date and be no earlier than London today. A past academic-year start consequently cannot activate at all. Selection/fences already use their own persisted date, so the model has separate fields but validation currently couples them.
+- The resolver already returns multiple frozen bundles and per-occurrence details for one week; v3 supplies baseline/actual destination version and period IDs. It does not require replacing an entire week's bundle. The current visible planner is still legacy; mixed-version rendering belongs to P3.4/P3.5.
+
+## Smallest safe implementation
+
+1. Add a separately reviewed additive migration; preserve committed migration bytes, existing ACLs and RLS. Use one shared date-validation contract at preview/commit/guard boundaries. Permit past creation only inside the authorized transaction-bound first-publication path, with no versions, occurrences, planning, resources or exceptions and no existing effective selection being replaced. Ordinary historical updates/exceptions remain denied. Recheck emptiness and dates after locks.
+2. Derive the first effective date on the server from the saved academic-year start, verify it matches the frozen horizon/source revision and reviewed saved draft, and reject mismatches. If Settings year dates changed after preparation, require an explicit reviewed horizon/setup resolution; do not silently alter an immutable timeline. Continue deriving closures exclusively from that saved draft. First-date edits cannot become a general backdating API.
+3. Make allocator and reconciliation share calendar-Monday iteration and exact date clipping. Protect every pre-boundary occurrence, frozen label/room/period, plan and resource association. Match eligible post-boundary continuing occurrences by saved series/class/week. Preserve IDs and planning; replacements remain blank. Review actual-date exceptions in both boundary directions, rebind only compatible destinations, and retain existing explicit cancellation decisions. Preserve full rollback/occupancy/receipt protocol.
+4. Preserve the existing A/B anchor/cadence for ordinary timetable changes; reject an implicit reset. Compute phase through one shared timeline-aware school-calendar rule: dates before the boundary use their previously effective calendar, dates after it use the new saved calendar. A school week advances once if any in-horizon school weekday is open across that combined calendar; fully closed weeks pause. Both halves of a split week have the same phase. Explicit cycle resets or cadence changes need separate semantics rather than an incidental version change.
+5. Decouple activation validation: require a sealed draft-bound schedule covering the proposed go-live date, a cutover on/after London today and not before schedule coverage, plus unchanged gate/owner/scope/revision/lock checks. Publication alone never selects/activates. Legacy saves/read selection change only at cutover. Keep already-armed cancel/reschedule unavailable. Recheck receipts and date after waiting; never reinterpret old committed receipts.
+6. Only then adjust P3.3: first start is derived/read-only from saved year Settings; later effective date is selectable. Explain coverage versus go-live, list day-level changes and saved closure edits, retain choices/drafts on failure. The current activation UI/model derives cutover from firstEffective; it must use a separate reviewed selection date. P3.4/P3.5 must choose period layout, labels, closures and destination eligibility per date/version rather than hydrating the week from its newest bundle or live catalogues. Do not restart the cycle at Wednesday.
+
+## Wednesday acceptance case
+
+For a change effective Wednesday 2 December 2026, publish before that date. Monday 30 November and Tuesday 1 December retain exact old IDs, frozen schedule/room/class labels, exception data, plans and resource IDs. Wednesday–Friday use the new frozen bundle; eligible continuing series/class/week identities retain their plans and resource links. Replacements get new identities and blank planning. A historical or earlier-week moved lesson keeps its earlier details; incompatible exceptions block explicitly. The exclusion constraint validates the final combined schedule, not just new rows.
+
+One behaviour decision needs review: moving the same repeating series from Monday to Wednesday within that split week would require two occurrences under a currently unique series/week identity. Likewise moving Wednesday to Monday must not overwrite an earlier Monday. The smallest safe scope blocks this ambiguous boundary-week change and asks the teacher to revise the boundary/draft or explicitly use a replacement series; it does not duplicate or silently skip a lesson. Automatically creating a second same-series occurrence requires a separately designed identity/continuation contract. Ordinary Wednesday updates to Wednesday-or-later lessons and following weeks remain supported. This restriction must be shown during preview before publication.
+
+## Disposable verification before UI approval
+
+- First start Wednesday, past start, today, weekend and school closure: no lessons before saved start; eligible dates only; blank text/resources; no legacy writes or automatic activation. Tampered draft date/direct RPC, nonempty initialization and year/horizon mismatch reject. Immutable past lessons cannot subsequently be changed through publication.
+- Saved INSET survives save/reload/preview/publication. First partial week counts once if open; fully closed weeks pause. Exercise full/partial closures before and across the Wednesday boundary, unchanged anchor, attempted anchor reset, and calendars that omit/change earlier closures. Allocator/review/read phase must agree for subsequent weeks.
+- Wednesday split: compare complete Mon/Tue row/read digests before/after; continuing Wed/Fri identities and plan/resource IDs survive; replaced lessons stay blank; removed populated lessons require explicit cancelled retention; blank retained plans do not block. Exercise same-series moves across the split, cycles A and B and two versions in the same week.
+- Typed moves crossing the boundary in both directions, archived-room overrides, cancellation, incompatible/closed destination and cross-version time overlaps. No partial changes on failure; destination-period reads and v3 reads agree by actual date.
+- First and later publication competing transactions, stale draft/year/calendar/plan/choice, London midnight, changed authority, injected allocation/seal failure and lost reply/original receipt. Every rejection leaves rows and current selection intact. Recheck raw/private grants and existing policy comparison.
+- Separate coverage/go-live: past coverage with future cutover, future coverage with valid later cutover, too-early cutover, date crossed while waiting, gate false and failed activation. Synthetic effective-state fixtures must not be called real activation tests.
+- P3.4/P3.5 desktop/mobile timetable, printing, Monitor and summaries render the same mixed week, including period-layout changes; no latest-bundle repaint of Mon/Tue. Full signup/PostgREST and production preflight remain P4.
+
+These are proposed tests, not executed acceptance evidence. Existing 602-assertion P3.3 sign-off covers the old Monday-only rule and cannot certify this change.
+
+## P3 plan impact
+
+Insert a reviewable backend date-boundary slice before modifying the date picker, then a P3.3 date/coverage/go-live UI slice. Carry mandatory mixed-week display tests into P3.4 and consumer parity into P3.5; P3.6 uses saved year start for empty initialization. P4 repeats the complete first-account and split-week journey. Keep cutover cancellation/rescheduling separately scoped.
+
+Provisional incremental allowance: 3–5 engineering days for shared publication/reconciliation/phase/activation contracts and disposable regressions, 1 day for P3.3 date/recovery wording and controls, 1–2 days for additional mixed-week consumer integration/tests: **5–8 additional days**. Existing base consumer/editor work is not counted again. The previous 12–20 remaining allowance becomes **17–28 days**, plus teacher acceptance/review/operator time and separately optional cutover management. Refine after the boundary-week identity restriction is approved; automatic duplicate-series support is excluded.
+
+Stop for review of this assessment before implementing the new rule. No runtime files, migration application, production query, activation, stage, commit or push in this pass.

@@ -6,6 +6,14 @@ const fail = (statusCode, message) => Object.assign(new Error(message), { status
 const keys = (v, allowed) => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).every(k => allowed.includes(k));
 const revision = v => Number.isSafeInteger(v) && v >= 0;
 export function scheduleError(e, operation) {
+  if (e?.message === 'P2_INVALID_CUTOVER') return fail(422, 'Choose a go-live date on or after today and the timetable coverage start, within this academic year. Your current planner is unchanged.');
+  if (e?.message === 'P33_FIRST_START_SETTINGS_REQUIRED') return fail(422, 'The first timetable must start on the academic-year start saved in Settings. Save the draft with that date before previewing.');
+  if (e?.message === 'P33_FIRST_CYCLE_ANCHOR') return fail(422, 'The first timetable uses Week A in the calendar week containing the saved academic-year start. Save the draft before previewing.');
+  if (e?.message === 'P33_FUTURE_APPEND_DATE_REQUIRED') return fail(422, 'Choose a date after today and after the last published change, within the academic year. Earlier lessons have not been changed.');
+  if (e?.message === 'P33_YEAR_HORIZON_CHANGED') return fail(422, 'The saved academic-year dates changed after this draft was prepared. Review the year and draft before publishing; no timetable dates were changed.');
+  if (e?.message === 'P33_CYCLE_RESET_REQUIRES_REVIEW') return fail(422, 'This change cannot restart or replace the existing A/B cycle. Keep its cycle and Week A anchor, or return to the draft for review.');
+  if (e?.message === 'P33_EMPTY_INITIALIZATION_REQUIRED') return fail(422, 'Past-date initialization is only available for an empty first timetable. Existing lessons have not been changed.');
+  if (e?.message === 'P33_PLANS_CHANGED') return Object.assign(fail(422, 'A lesson plan changed since this preview. Refresh the preview to check which lessons are affected.'), { plannerCode: 'PLANS_CHANGED' });
   if (e?.code === '40001' && e?.message === 'P3_STALE_DRAFT') return fail(422, 'The saved draft changed. Reload it and review a new preview.');
   if (e?.code === '22023' && e?.message === 'P3_INCOMPLETE_DRAFT') return fail(422, 'Complete the saved timetable draft before publishing.');
   if (e?.code === '22023' && e?.message === 'P3_REVIEWED_DRAFT_REQUIRED') return fail(422, 'Publication requires a saved draft ID and revision; settings or closure overrides are not accepted.');
@@ -32,7 +40,7 @@ async function rpc(client, name, input) {
 export function registerScheduleRoutes({ app, requireAuth = requireSupabaseAuth, createRequestClient = createRequestSupabaseClient } = {}) {
   const route = fn => async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    try { await fn(req, res); } catch (e) { next(e?.expose ? e : scheduleError(e)); }
+    try { await fn(req, res); } catch (e) { if (e?.plannerCode === 'PLANS_CHANGED') res.status(e.statusCode).json({ message: e.message, code: e.plannerCode }); else next(e?.expose ? e : scheduleError(e)); }
   };
   const scope = body => { if (!uuid(body?.academicYearId)) throw fail(400, 'A valid academic year is required.'); };
   // A separate RPC response confirms committed visibility. No mutation retry occurs here.
@@ -71,6 +79,11 @@ export function registerScheduleRoutes({ app, requireAuth = requireSupabaseAuth,
     scope(req.query);
     if (!keys(req.query, ['academicYearId']) || !uuid(req.params.id)) throw fail(400, 'Invalid status request.');
     res.json(await rpc(createRequestClient(req.auth), 'plannix_schedule_request_status', { target_year: req.query.academicYearId, request_id: req.params.id }));
+  }));
+  app.get('/api/planner/workspace', requireAuth, route(async (req, res) => {
+    scope(req.query);
+    if (!keys(req.query, ['academicYearId'])) throw fail(400, 'Invalid workspace request.');
+    res.json(await rpc(createRequestClient(req.auth), 'plannix_schedule_workspace', { target_year: req.query.academicYearId }));
   }));
   app.get('/api/planner/conflicts', requireAuth, route(async (req, res) => {
     const q = req.query; scope(q);

@@ -30,7 +30,7 @@ try {
     assert.equal(text.includes(marker), false, `Browser SDK marker remains: ${marker}`);
   }
   assert.equal(text.includes('Browser Supabase access is unavailable'), true);
-  for (const marker of ['__plannixTimetableOperationObserver',
+  for (const marker of ['Facilitator controls — local synthetic data only','plannix-local-test-controls','Synthetic account','/__fixture/control', '__plannerModel','Change notes as if edited in another tab', '__plannixTimetableOperationObserver',
     '__plannixAuthTestObserver', '__timetablePendingUpdateIds', '__recoveryPlanner',
     'profile-gate-terminal', 'deletion-reconcile-terminal',
     'subscription-terminal', 'recovery-verification-terminal',
@@ -56,7 +56,7 @@ try {
   const bearerAssets = await readdir(path.join(bearerOutput, 'assets'));
   const bearerText = (await Promise.all(bearerAssets.filter(name => name.endsWith('.js'))
     .map(name => readFile(path.join(bearerOutput, 'assets', name), 'utf8')))).join('\n');
-  for (const marker of ['__plannixTimetableOperationObserver',
+  for (const marker of ['Facilitator controls — local synthetic data only','plannix-local-test-controls','Synthetic account','/__fixture/control', '__plannerModel','Change notes as if edited in another tab', '__plannixTimetableOperationObserver',
     '__plannixAuthTestObserver', '__timetablePendingUpdateIds', '__recoveryPlanner',
     'profile-gate-terminal', 'deletion-reconcile-terminal',
     'subscription-terminal', 'recovery-verification-terminal',

@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {addCalendarDays,calendarMonday,firstDraftDates,minimumChangeDate,minimumGoLiveDate}from'./plannerDates.js';
+test('UK literal arithmetic preserves dates across DST and partial initial weeks',()=>{assert.equal(calendarMonday('2026-09-02'),'2026-08-31');assert.equal(addCalendarDays('2026-10-25',1),'2026-10-26');assert.equal(addCalendarDays('2027-03-28',1),'2027-03-29');});
+test('only an initial draft derives saved Settings start and anchor',()=>{const d={effectiveFrom:'2026-12-07',anchorMonday:'2026-11-30',classes:[]};const w={horizonStart:'2026-09-02'};assert.equal(firstDraftDates(d,w,null).effectiveFrom,'2026-09-02');assert.equal(firstDraftDates(d,w,null).anchorMonday,'2026-08-31');assert.equal(firstDraftDates(d,w,{firstEffective:'2026-09-02'}),d);});
+test('later changes require a date after both London today and last publication',()=>assert.equal(minimumChangeDate({today:'2026-11-25'},{lastEffective:'2026-12-01'}),'2026-12-02'));
+test('go-live is separate from past coverage and never before future coverage',()=>{assert.equal(minimumGoLiveDate({today:'2026-11-25',horizonStart:'2026-09-02'},{firstEffective:'2026-09-02'}),'2026-11-25');assert.equal(minimumGoLiveDate({today:'2026-11-25',horizonStart:'2027-01-06'},{firstEffective:'2027-01-06'}),'2027-01-06');});

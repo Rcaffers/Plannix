@@ -1,0 +1,19 @@
+{
+  "base": "9084623e29a8ecceae636fc874044debc152b35e",
+  "migrations": {
+    "20261125140000_add_schedule_workspace_reads.sql": "7ce6171bd4d3af089e3d366ef059ac92f9dbc4bd26073beee95b228276927681",
+    "20261125141000_add_draft_editor_preferences.sql": "4abc753613c766f37a6495e744b7e9a4e7974047d02ed91bdf2654155d4eca7b",
+    "20261125150000_add_timetable_date_boundaries.sql": "8cc0ab7057a6b9c14b5c34b97e0eb8ba78aec4b248f8d78bb5a596113160cc84"
+  },
+  "changedExistingSignatures": [
+    "plannix_commit_schedule(uuid,uuid,uuid,text)",
+    "private.plannix_p1_allocate(uuid,bigint,date,integer,date,jsonb,jsonb,jsonb)",
+    "private.plannix_p3_raw_commit(uuid,uuid,uuid,text)",
+    "private.plannix_p3_raw_preview(uuid,uuid,uuid,text,bigint,bigint,jsonb)",
+    "private.plannix_p3_validate(uuid,jsonb)",
+    "private.plannix_p32_review(uuid,jsonb,jsonb)",
+    "private.plannix_p32_slots(uuid,jsonb)",
+    "private.plannix_schedule_guard()",
+    "private.plannix_schedule_week_code(uuid,date)"
+  ]
+}

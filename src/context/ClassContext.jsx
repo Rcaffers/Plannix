@@ -202,3 +202,6 @@ export function useClasses() {
   if (!context) throw new Error('useClasses must be used within ClassProvider');
   return context;
 }
+
+// Scoped draft adapters reuse the current screens without changing global live readers.
+export function ClassContextValue({ value, children }) { return <ClassContext.Provider value={value}>{children}</ClassContext.Provider>; }

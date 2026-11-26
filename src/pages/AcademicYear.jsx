@@ -4,7 +4,7 @@ import SchoolHolidayAiImport from '../components/SchoolHolidayAiImport.jsx';
 import { suggestionError } from '../utils/holidayReview.js';
 import SettingsSubnav from '../components/SettingsSubnav';
 import { useAcademicYear } from '../context/AcademicYearContext';
-import { duplicateHoliday, holidayDuplicateKey, newHolidayId, normalizeAcademicYear, validateAcademicYearDraft } from '../utils/academicYear';
+import { academicYearNeedsConfirmation, duplicateHoliday, holidayDuplicateKey, newHolidayId as legacyHolidayId, normalizeAcademicYear, validateAcademicYearDraft } from '../utils/academicYear';
 import {
   fetchHolidayCountries,
   fetchPublicHolidays,
@@ -12,12 +12,20 @@ import {
 } from '../utils/api';
 import './Settings.css';
 
-export default function AcademicYear({ userId }) {
+export default function AcademicYear({ userId, draftMode = false, onDraftChange, draftValue, savedDraftHolidays = [] }) {
+  const newHolidayId = draftMode ? () => crypto.randomUUID() : legacyHolidayId;
   const {
     academicYears, selectedAcademicYearId, academicYear, isLoading, isSaving, error, requestReference,
     selectAcademicYear, createAcademicYear, saveAcademicYear,
   } = useAcademicYear();
-  const [draft, setDraft] = useState(academicYear);
+  const [localDraft, setLocalDraft] = useState(academicYear);
+  const draft = draftMode && draftValue ? draftValue : localDraft;
+  const currentDraftRef = useRef(draft);currentDraftRef.current=draft;
+  const setDraft = next => {
+    if(draftMode && onDraftChange){const value=typeof next==='function'?next(currentDraftRef.current):next;currentDraftRef.current=value;onDraftChange(value);}
+    else setLocalDraft(next);
+  };
+  const reusableHolidays = draftMode ? savedDraftHolidays.filter(h=>!draft.holidays.some(old=>old.id===h.id||holidayDuplicateKey(old)===holidayDuplicateKey(h))) : [];
   const [savedFlash, setSavedFlash] = useState(false);
   const [holidayCountries, setHolidayCountries] = useState([]);
   const [holidayCountriesError, setHolidayCountriesError] = useState('');
@@ -63,8 +71,8 @@ export default function AcademicYear({ userId }) {
   }
 
   useEffect(() => {
-    setDraft(academicYear);
-  }, [academicYear]);
+    if(!draftMode)setLocalDraft(academicYear);
+  }, [JSON.stringify(academicYear),draftMode]);
 
   useEffect(() => {
     let isMounted = true;
@@ -87,10 +95,10 @@ export default function AcademicYear({ userId }) {
   const hasUnsavedChanges = JSON.stringify(normalizeAcademicYear(draft)) !== JSON.stringify(academicYear);
   const draftDirtyRef = useRef(hasUnsavedChanges);
   draftDirtyRef.current = hasUnsavedChanges;
-  const approveDiscard = useCallback(() => !(draftDirtyRef.current || aiReviewDirtyRef.current)
-    || window.confirm('Discard unsaved academic-year changes or AI suggestions?'), []);
+  const approveDiscard = useCallback(() => !academicYearNeedsConfirmation(draftMode,draftDirtyRef.current,aiReviewDirtyRef.current)
+    || window.confirm('Discard unsaved academic-year changes or AI suggestions?'), [draftMode]);
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    (draftDirtyRef.current || aiReviewDirtyRef.current) && (currentLocation.pathname !== nextLocation.pathname
+    academicYearNeedsConfirmation(draftMode,draftDirtyRef.current,aiReviewDirtyRef.current) && (currentLocation.pathname !== nextLocation.pathname
       || currentLocation.search !== nextLocation.search || currentLocation.hash !== nextLocation.hash));
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
@@ -116,7 +124,7 @@ export default function AcademicYear({ userId }) {
     setDraft(normalized);
     const saved = await saveAcademicYear(normalized);
     if (saved) {
-      setDraft(saved);
+      if(!draftMode)setDraft(saved);
       setSavedFlash(true);
       window.setTimeout(() => setSavedFlash(false), 2400);
     } else {
@@ -413,18 +421,18 @@ export default function AcademicYear({ userId }) {
               {academicYears.map((year) => <option key={year.id} value={year.id}>{year.label}</option>)}
             </select>
           </div>
-          <button type="button" className="add-row-button" onClick={handleCreate} disabled={isLoading || isSaving}>Create academic year</button>
+          <button type="button" className="add-row-button" onClick={handleCreate} disabled={draftMode || isLoading || isSaving}>Create academic year</button>
         </div>
         {isLoading ? <p role="status" className="visually-hidden">Loading academic years…</p> : null}
         {error ? <p ref={saveErrorRef} tabIndex={-1} className="settings-hint settings-hint--error" role="alert">{error}</p> : null}
         {error && requestReference ? <p className="settings-hint">Support reference: <code>{requestReference}</code></p> : null}
 
         <form className="settings-timetable-form" onSubmit={handleSubmit}>
-          <h2 className="settings-section-title">Details</h2>
+          <h2 className="settings-section-title">Details</h2>{draftMode && <p className="settings-hint">The academic-year dates are fixed for this prepared timetable.</p>}
           <div className="settings-field">
             <label htmlFor="academic-year-label">Academic year name (required)</label>
             <input
-              id="academic-year-label"
+              id="academic-year-label" disabled={draftMode}
               type="text"
               value={draft.label}
               placeholder="e.g. 2025/2026"
@@ -437,7 +445,7 @@ export default function AcademicYear({ userId }) {
           <div className="settings-field">
             <label htmlFor="academic-year-start">Start date of academic year (required)</label>
             <input
-              id="academic-year-start"
+              id="academic-year-start" disabled={draftMode}
               type="date"
               value={draft.startDate}
               onChange={(e) => setDraft((d) => ({ ...d, startDate: e.target.value }))}
@@ -447,7 +455,7 @@ export default function AcademicYear({ userId }) {
 
           <div className="settings-field">
             <label htmlFor="academic-year-end">End date of academic year (required)</label>
-            <input id="academic-year-end" type="date" value={draft.endDate} onChange={(e) => setDraft((d) => ({ ...d, endDate: e.target.value }))} />
+            <input id="academic-year-end" disabled={draftMode} type="date" value={draft.endDate} onChange={(e) => setDraft((d) => ({ ...d, endDate: e.target.value }))} />
             <p className="settings-hint">The end date is inclusive.</p>
           </div>
 
@@ -458,6 +466,7 @@ export default function AcademicYear({ userId }) {
               in the list is used. Include INSET, training and other non-pupil days as well as holidays.
             </p>
 
+            {reusableHolidays.length>0&&<div className="settings-actions" aria-label="Reuse saved holidays"><button type="button" className="settings-reset" disabled={isLoading||isSaving||draft.holidays.length+reusableHolidays.length>100} onClick={()=>setDraft(current=>({...current,holidays:[...current.holidays,...savedDraftHolidays.filter(h=>!current.holidays.some(old=>old.id===h.id||holidayDuplicateKey(old)===holidayDuplicateKey(h)))]}))}>Use saved holidays in draft</button><p className="settings-hint">Add saved holidays missing from this draft. Existing draft edits stay unchanged. This can restore a holiday you removed; review the list before saving.</p></div>}
             {holidayPanel('school')}
 
             <div className="settings-actions settings-actions--stack">
@@ -525,7 +534,7 @@ export default function AcademicYear({ userId }) {
             </button>
           </div>
           {formError ? <p className="settings-hint settings-hint--error" role="alert">{formError}</p> : null}
-          {savedFlash ? <p className="settings-saved visually-hidden" role="status">Academic year saved.</p> : null}
+          {savedFlash ? <p className={draftMode?"settings-saved":"settings-saved visually-hidden"} role="status">Academic year saved.</p> : null}
         </form>
       </div>
     </main>

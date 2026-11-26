@@ -35,8 +35,9 @@ export function useSetupCompletion() {
     yearSelected: Boolean(year.selectedAcademicYearId && year.academicYears.some(item => item.id === year.selectedAcademicYearId)) };
 }
 
-export default function SetupGuide({ userId, stepId, children }) {
-  const step = SETUP_STEPS.find(item => item.id === stepId);
+export default function SetupGuide({ userId, stepId, children, draftMode = false }) {
+  const originalStep = SETUP_STEPS.find(item => item.id === stepId);
+  const step = draftMode && originalStep ? {...originalStep,...(stepId==='placements'?{next:'/classes/input',save:'Select a slot and class, wait for the automatic save to the timetable draft, then choose Finish editing. Choose Finish timetable setup for your first timetable, or Apply timetable changes for later changes. Review the start date and all Settings and holiday changes, then preview and resolve any lesson-plan decisions before applying. If editing is paused, choose Edit classes first.'}:{})} : originalStep;
   const key = setupGuideKey(userId, stepId);
   const [, refreshPreference] = useState(0);
   const [sessionTick, setSessionTick] = useState(0);
@@ -91,7 +92,7 @@ export default function SetupGuide({ userId, stepId, children }) {
         </div>
         <p>{step.explanation}</p>
         {step.example ? <p>{step.example}</p> : null}
-        <p>{step.save}</p>
+        <p>{step.save}</p>{draftMode && <p>These changes are saved to your timetable draft. Go to Input classes and choose Finish timetable setup or Apply timetable changes. The first timetable uses your saved academic-year start. Later changes can start on any future date, including midweek. Preview all pending Settings and holiday edits and review affected lesson plans before applying.</p>}
         {completed ? <p className="setup-guide-done">Saved. {stepId === 'year' && !yearSelected
           ? 'Select a saved year on this page before continuing to your school day.' : null}</p>
           : loading || unavailable ? <p>We’ll confirm this step after its saved settings load.</p> : null}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createAccountDeletionController } from '../utils/accountDeletion';
 import { useTimetableLayout } from '../context/TimetableLayoutContext';
+import { clearPlannerDraftsForOrganisation } from '../utils/plannerWorkspace';
 import { useAcademicYear } from '../context/AcademicYearContext';
 
 export default function DeleteAccountSection({
@@ -10,7 +11,7 @@ export default function DeleteAccountSection({
   isAccountDeletionSessionCurrent,
 }) {
   const { clearUserLayout } = useTimetableLayout();
-  const { clearUserAcademicYear } = useAcademicYear();
+  const { clearUserAcademicYear, organisationId } = useAcademicYear();
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [accountError, setAccountError] = useState('');
   const [accountErrorReference, setAccountErrorReference] = useState('');
@@ -23,7 +24,7 @@ export default function DeleteAccountSection({
   const callbacks = useRef(null);
   callbacks.current = { clearAuthenticatedUser, getAccountDeletionSession,
     signOutAfterAccountDeletion, isAccountDeletionSessionCurrent,
-    clearUserLayout, clearUserAcademicYear };
+    clearUserLayout, clearUserAcademicYear, organisationId };
   const deletionControllerRef = useRef(null);
   const makeDeletionController = () => createAccountDeletionController({
     getSession: (...args) => callbacks.current.getAccountDeletionSession(...args),
@@ -33,6 +34,7 @@ export default function DeleteAccountSection({
     },
     clearAuthenticatedUser: () => callbacks.current.clearAuthenticatedUser?.(),
     clearUserCaches: () => {
+      try { clearPlannerDraftsForOrganisation(callbacks.current.organisationId, window.sessionStorage); } catch { /* Browser storage may already be unavailable. */ }
       callbacks.current.clearUserLayout();
       callbacks.current.clearUserAcademicYear();
     },

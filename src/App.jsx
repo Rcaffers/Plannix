@@ -13,6 +13,7 @@ import Features from './pages/Features';
 import Contact from './pages/Contact';
 import ResetPassword from './pages/ResetPassword';
 import Settings from './pages/Settings';
+import PersonalDraftSetup from './pages/PersonalDraftSetup';
 import Profile from './pages/Profile';
 import ProfileSessionGate, { ProfileVerificationView } from './components/ProfileSessionGate';
 import OrganisationControls from './pages/OrganisationControls';
@@ -422,9 +423,10 @@ export default function App() {
             <Route path="/privacy" element={<PrivacyGate />} />
             <Route
               path="/settings"
-              element={privateRoute(<SetupGuide userId={user?.id} stepId="layout"><Settings userId={user?.id} /></SetupGuide>)}
+              element={privateRoute(<PersonalDraftSetup user={user}><SetupGuide userId={user?.id} stepId="layout"><Settings userId={user?.id} /></SetupGuide></PersonalDraftSetup>)}
             />
-            <Route path="/setup" element={privateRoute(<SetupChecklist userId={user?.id} />)} />
+            <Route path="/settings/planner/:section" element={privateRoute(<PersonalDraftSetup user={user} screen="publish"><p>Saved timetable drafts are available for personal accounts.</p></PersonalDraftSetup>)} />
+            <Route path="/setup" element={privateRoute(<PersonalDraftSetup user={user}><SetupChecklist userId={user?.id} /></PersonalDraftSetup>)} />
             <Route
               path="/profile"
               element={privateRoute(serverManagedAuth ? <ProfileSessionGate
@@ -443,12 +445,12 @@ export default function App() {
                 />,
               )}
             />
-            <Route path="/settings/academic-year" element={privateRoute(<SetupGuide userId={user?.id} stepId="year"><AcademicYear userId={user?.id} /></SetupGuide>)} />
+            <Route path="/settings/academic-year" element={privateRoute(<PersonalDraftSetup user={user}><SetupGuide userId={user?.id} stepId="year"><AcademicYear userId={user?.id} /></SetupGuide></PersonalDraftSetup>)} />
             <Route path="/settings/events" element={privateRoute(<Events userId={user?.id} />)} />
             <Route path="/settings/notifications" element={privateRoute(<SetupGuide userId={user?.id} stepId="notifications"><Notifications userId={user?.id} organisationId={user?.organisationId} /></SetupGuide>)} />
             <Route path="/reports" element={privateRoute(<Reports user={user} />)} />
-            <Route path="/classes" element={privateRoute(<SetupGuide userId={user?.id} stepId="classes"><Classes /></SetupGuide>)} />
-            <Route path="/classes/input" element={privateRoute(<SetupGuide userId={user?.id} stepId="placements"><Classes /></SetupGuide>)} />
+            <Route path="/classes" element={privateRoute(<PersonalDraftSetup user={user}><SetupGuide userId={user?.id} stepId="classes"><Classes /></SetupGuide></PersonalDraftSetup>)} />
+            <Route path="/classes/input" element={privateRoute(<PersonalDraftSetup user={user}><SetupGuide userId={user?.id} stepId="placements"><Classes /></SetupGuide></PersonalDraftSetup>)} />
             <Route
               path="/timetable"
               element={privateRoute(<Timetable userId={user?.id} />)}

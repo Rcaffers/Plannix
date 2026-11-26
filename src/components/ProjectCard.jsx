@@ -164,6 +164,8 @@ export default function ProjectCard({
   fixedWeekKey = 'cycle-1',
   fixedWeekLabel = '',
   weekendEventsUserId = null,
+  previewDays = null,
+  readOnlyPreview = false,
 }) {
   const { layout, dayLabels, rowSegments, isLoading: layoutLoading, isSaving: layoutSaving, error: layoutError } = useTimetableLayout();
   const { academicYear, selectedAcademicYearId, isLoading: academicYearLoading } = useAcademicYear();
@@ -183,13 +185,15 @@ export default function ProjectCard({
   );
   const isTwoWeekCycle = layout.cycle === TIMETABLE_CYCLE.TWO_WEEK;
   const displayDayLabels = useMemo(() => {
+    if (previewDays) return previewDays.map(d=>new Date(d.date+'T12:00:00Z').toLocaleDateString('en-GB',{timeZone:'Europe/London',weekday:'short',day:'numeric',month:'short'}));
     if (!isTwoWeekCycle) return dayLabels;
     return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-  }, [dayLabels, isTwoWeekCycle]);
+  }, [dayLabels, isTwoWeekCycle, previewDays]);
   const dayCount = displayDayLabels.length;
   const [weekStartDate, setWeekStartDate] = useState(() => startOfWeek(new Date()));
   const catalogueScope = roomDisplay && roomScope ? {...roomScope,key:`${roomScope.key}:${formatDateKeyPart(weekStartDate)}`} : roomScope;
-  const rooms = useRooms(catalogueScope, roomConsumer && !!roomScope?.userId && (roomControls || !!sessionState.scope));
+  const liveRooms = useRooms(catalogueScope, !sessionState.draftRooms && roomConsumer && !!roomScope?.userId && (roomControls || !!sessionState.scope));
+  const rooms = sessionState.draftRooms || liveRooms;
   const roomReady = !roomControls || (sessionState.roomAssignmentsReady && rooms.loaded && !rooms.loading && !rooms.error);
   useEffect(() => { if (roomConsumer) return sessionState.requireRoomAssignments?.(); }, [roomConsumer, sessionState.requireRoomAssignments]);
 
@@ -233,6 +237,7 @@ export default function ProjectCard({
   );
 
   const columnHolidayLabels = useMemo(() => {
+    if (previewDays) return previewDays.map(d=>d.closed ? d.closureLabel || 'Before timetable start' : null);
     if (weekMode !== 'date') {
       return Array.from({ length: dayCount }, () => null);
     }
@@ -242,7 +247,7 @@ export default function ProjectCard({
       d.setDate(d.getDate() + dayIndex);
       return holidayLabelForLocalDate(academicYear, d);
     });
-  }, [weekMode, weekStartDate, academicYear, dayCount]);
+  }, [weekMode, weekStartDate, academicYear, dayCount, previewDays]);
 
   const [isCompactTimetable, setIsCompactTimetable] = useState(
     () => typeof window !== 'undefined' && window.matchMedia(COMPACT_TIMETABLE_QUERY).matches,
@@ -707,6 +712,7 @@ export default function ProjectCard({
   }
 
   function openLessonModal(dayIndex, rowIndex) {
+    if(readOnlyPreview || previewDays)return;
     if(!roomReady || !displayAssignmentsReady)return;
     if (weekMode === 'date' && columnHolidayLabels[dayIndex]) return;
     const seg = rowSegments[rowIndex];
@@ -1258,15 +1264,16 @@ export default function ProjectCard({
                       const sessionClassName = resolveSessionClass(session);
                       const trimmedTitle = session ? String(session.title ?? '').trim() : '';
                       const trimmedNotes = session ? String(session.notes ?? '').trim() : '';
-                      const assignedRoomText = roomDisplay ? timetableRoomText(session,roomDisplayOptions) : null;
+                      const assignedRoomText = previewDays ? (session ? session.roomName ? 'Room: '+session.roomName : 'No room' : null) : roomDisplay ? timetableRoomText(session,roomDisplayOptions) : null;
                       const baseAriaLabel =
                         lessonAriaLabel(session ? { ...session, class: sessionClassName } : session) ??
                         `Assign class for ${day} at ${seg.rangeLabel}`;
                       const ariaLabel = assignedRoomText ? `${baseAriaLabel}; ${assignedRoomText}` : baseAriaLabel;
 
-                      const classHeading = roomDisplay ? (
+                      const classHeading = roomDisplay || previewDays ? (
                         <span className="session-heading">
                           <span className="session-class">{sessionClassName}</span>
+                          {previewDays && session?.periodLabel && <span className="session-room">{session.periodLabel}</span>}
                           {assignedRoomText && (
                             <span className="session-room" aria-label={assignedRoomText}>
                               {assignedRoomText.replace(/^Room: /, '')}
@@ -1426,6 +1433,7 @@ export default function ProjectCard({
                     {classLimitError && !isEditingClasses && <p role="alert">{classLimitError}</p>}
                   </>}
 
+                  {sessionState.draftSetup ? <p className="lesson-modal-note">This screen places repeating lessons. Planning stays with individual dated lessons.</p> : <>
                   <label htmlFor="lesson-title-input">Title</label>
                   <input
                     id="lesson-title-input"
@@ -1480,6 +1488,7 @@ export default function ProjectCard({
                     ) : null}
                   </div>
 
+                  </>}
                   {placementEnabled && modalSession ? (
                     <div className="lesson-modal-secondary-actions" role="group" aria-label="Lesson placement actions">
                       <button type="button" className="lesson-modal-secondary" disabled={!removalSafe}

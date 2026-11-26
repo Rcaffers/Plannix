@@ -1,0 +1,708 @@
+[
+  {
+    "file": "tests/timetable-p3-part1/contracts.sql",
+    "assertionsNotRunByCurrentRunner": 85,
+    "rows": [
+      {
+        "line": 20,
+        "assertion": "select extensions.is((pg_temp.save(null,pg_temp.document(),1)->>'revision')::int,0,'saved initial draft starts at revision zero');"
+      },
+      {
+        "line": 21,
+        "assertion": "select extensions.is(pg_temp.save(null,pg_temp.document(),1),public.plannix_schedule_request_status('21000000-0000-4000-8000-000000000001',pg_temp.uid(73001))->'result','same save ID returns original confirmed receipt without another revision');"
+      },
+      {
+        "line": 22,
+        "assertion": "select extensions.is(public.plannix_read_schedule_draft('21000000-0000-4000-8000-000000000001',pg_temp.did())->'document',pg_temp.document(),'INSET and all settings survive saved draft reload');"
+      },
+      {
+        "line": 23,
+        "assertion": "select extensions.is(to_jsonb(pg_temp.legacy_digest()),(select doc from draft_results where key='legacy'),'saving draft class/room renames leaves legacy current data byte-equivalent');"
+      },
+      {
+        "line": 24,
+        "assertion": "select extensions.is((select count(*) from public.plannix_schedule_versions),0::bigint,'saving draft allocates no versions or occurrences');"
+      },
+      {
+        "line": 25,
+        "assertion": "select extensions.throws_ok($$select public.plannix_preview_schedule('21000000-0000-4000-8000-000000000001',pg_temp.t(),pg_temp.uid(79999),'publish',0,null,pg_temp.document()-'classes'-'rooms')$$,'22023','P3_REVIEWED_DRAFT_REQUIRED','raw publication cannot silently omit the saved INSET');"
+      },
+      {
+        "line": 26,
+        "assertion": "select extensions.throws_ok($$select public.plannix_preview_schedule('21000000-0000-4000-8000-000000000001',pg_temp.t(),pg_temp.uid(79998),'publish',0,null,jsonb_build_object('draftId',pg_temp.did(),'draftRevision',0,'closures','[]'::jsonb))$$,'22023','P3_REVIEWED_DRAFT_REQUIRED','draft publication rejects closure overrides');"
+      },
+      {
+        "line": 27,
+        "assertion": "select extensions.throws_ok($$select pg_temp.save(0,pg_temp.document()-'closures',2)$$,'22023','P3_DRAFT_DOCUMENT','save rejects an omitted closure collection');"
+      },
+      {
+        "line": 29,
+        "assertion": "select extensions.is((select count(*) from public.plannix_lesson_occurrences),0::bigint,'draft preview validation is rolled back, not materialised');"
+      },
+      {
+        "line": 30,
+        "assertion": "select extensions.is(to_jsonb(pg_temp.legacy_digest()),(select doc from draft_results where key='legacy'),'preview does not rename the current timetable');"
+      },
+      {
+        "line": 32,
+        "assertion": "select extensions.is((select count(*) from public.plannix_lesson_occurrences where timeline_id=pg_temp.t() and base_date=pg_temp.monday()+8),0::bigint,'published school INSET excludes lessons on that date');"
+      },
+      {
+        "line": 33,
+        "assertion": "select extensions.is((select count(*) from public.plannix_lesson_occurrences where timeline_id=pg_temp.t() and base_date=pg_temp.monday()+9),1::bigint,'partial closure leaves next teaching day open');"
+      },
+      {
+        "line": 34,
+        "assertion": "select extensions.ok(exists(select 1 from public.plannix_schedule_closures where timeline_id=pg_temp.t() and label='Saved school INSET' and holiday_type='school' and closure_type='closure'),'saved school/closure INSET metadata is frozen');"
+      },
+      {
+        "line": 35,
+        "assertion": "select extensions.is(private.plannix_schedule_week_code((select id from public.plannix_schedule_versions where timeline_id=pg_temp.t()),pg_temp.monday()+21),1::smallint,'full would-be Week B half term does not consume B; teaching resumes B');"
+      },
+      {
+        "line": 36,
+        "assertion": "select extensions.is(private.plannix_schedule_week_code((select id from public.plannix_schedule_versions where timeline_id=pg_temp.t()),pg_temp.monday()+28),0::smallint,'teaching week after resumed B is A');"
+      },
+      {
+        "line": 37,
+        "assertion": "select extensions.is((select count(*) from public.plannix_lesson_occurrences where timeline_id=pg_temp.t() and base_date between pg_temp.monday()+14 and pg_temp.monday()+18),0::bigint,'full closure allocates no lessons');"
+      },
+      {
+        "line": 38,
+        "assertion": "select extensions.ok(exists(select 1 from public.plannix_schedule_lines where timeline_id=pg_temp.t() and class_name='Draft maths' and room_name='Draft laboratory'),'published future bundle uses saved draft labels');"
+      },
+      {
+        "line": 39,
+        "assertion": "select extensions.ok(exists(select 1 from public.plannix_schedule_versions where timeline_id=pg_temp.t() and source_draft_id=pg_temp.did() and source_draft_revision=0),'published version pins exact draft provenance through scoped FK');"
+      },
+      {
+        "line": 40,
+        "assertion": "select extensions.is(to_jsonb(pg_temp.legacy_digest()),(select doc from draft_results where key='legacy'),'future publication does not change the teacher current planner');"
+      },
+      {
+        "line": 41,
+        "assertion": "select extensions.is(pg_temp.current_response(),(select doc from draft_results where key='currentResponse'),'actual legacy dated read and display labels remain unchanged before future effectiveness');"
+      },
+      {
+        "line": 42,
+        "assertion": "select extensions.is((select doc->>'draftId' from draft_results where key='published'),pg_temp.did()::text,'publication receipt identifies reviewed draft');"
+      },
+      {
+        "line": 43,
+        "assertion": "select extensions.is((select (doc->>'draftRevision')::int from draft_results where key='published'),0,'publication receipt pins reviewed draft revision');"
+      },
+      {
+        "line": 44,
+        "assertion": "select extensions.is((select count(*) from public.plannix_schedule_selection),0::bigint,'prepare/save/preview/publish do not select or activate timeline');"
+      },
+      {
+        "line": 45,
+        "assertion": "select extensions.is(public.plannix_read_lesson_week('21000000-0000-4000-8000-000000000001',pg_temp.monday(),pg_temp.t())->>'state','before_effective','dates before initial effective boundary stay empty with no legacy fallback');"
+      },
+      {
+        "line": 46,
+        "assertion": "select extensions.is(public.plannix_read_lesson_week('21000000-0000-4000-8000-000000000001',pg_temp.monday()+7,pg_temp.t())->>'state','ready','on-boundary new timetable resolves');"
+      },
+      {
+        "line": 47,
+        "assertion": "select extensions.is(pg_temp.commit(1,1),(select doc from draft_results where key='published'),'repeated publication returns original receipt');"
+      },
+      {
+        "line": 49,
+        "assertion": "select extensions.throws_ok($$select pg_temp.save(null,pg_temp.document(),3)$$,'40001','P3_STALE_DRAFT','missing expected revision cannot overwrite existing draft');"
+      },
+      {
+        "line": 51,
+        "assertion": "select extensions.throws_ok($$select pg_temp.save(1,jsonb_set(pg_temp.document(),'{closures,0,start}','\"today\"'),90)$$,'22023','P3_DRAFT_CLOSURE','relative closure dates cannot drift after save');"
+      },
+      {
+        "line": 52,
+        "assertion": "select extensions.throws_ok($$select pg_temp.save(1,jsonb_set(pg_temp.document(),'{effectiveFrom}','\"tomorrow\"'),91)$$,'22023','P3_DRAFT_ISO_DATE_REQUIRED','relative publication dates are rejected');"
+      },
+      {
+        "line": 53,
+        "assertion": "select extensions.throws_ok($$select pg_temp.save(1,jsonb_set(pg_temp.document(),'{periods,0,startTime}','\"now\"'),92)$$,'22023','P3_DRAFT_LOCAL_TIME_REQUIRED','relative period times cannot change between preview and commit');"
+      },
+      {
+        "line": 54,
+        "assertion": "select extensions.throws_ok($$select pg_temp.preview(0,2)$$,'40001','P3_STALE_DRAFT','stale saved draft revision is rejected');"
+      },
+      {
+        "line": 56,
+        "assertion": "select extensions.ok(exists(select 1 from jsonb_array_elements((select doc->'comparison'->'closures' from draft_results where key='removedPreview'))e where e->'new'='null'::jsonb and e->'old'->>'label'='Saved school INSET'),'deliberately removed INSET appears in publication comparison');"
+      },
+      {
+        "line": 57,
+        "assertion": "select extensions.ok(exists(select 1 from jsonb_array_elements((select doc->'comparison'->'savedClosureEdits' from draft_results where key='removedPreview'))r cross join jsonb_array_elements(r->'changes')e where (r->>'revision')::int=1 and e->'new'='null'::jsonb),'revision history retains explicit removal evidence');"
+      },
+      {
+        "line": 59,
+        "assertion": "select extensions.throws_ok($$select pg_temp.commit(2,2)$$,'40001','P3_STALE_DRAFT','draft edit after preview prevents stale publication');"
+      },
+      {
+        "line": 60,
+        "assertion": "select extensions.is((select count(*) from public.plannix_schedule_versions where timeline_id=pg_temp.t()),1::bigint,'stale commit leaves no partial version');"
+      },
+      {
+        "line": 62,
+        "assertion": "select extensions.ok(exists(select 1 from public.plannix_schedule_lines l join public.plannix_schedule_versions v on v.id=l.version_id where l.timeline_id=pg_temp.t() and v.effective_from=pg_temp.monday()+7 and l.class_name='Draft maths' and l.room_name='Draft laboratory'),'later renames preserve earlier frozen class/room labels');"
+      },
+      {
+        "line": 63,
+        "assertion": "select extensions.ok(exists(select 1 from public.plannix_schedule_lines l join public.plannix_schedule_versions v on v.id=l.version_id where l.timeline_id=pg_temp.t() and v.effective_from=pg_temp.monday()+28 and l.class_name='Later maths' and l.room_name='Later laboratory'),'renames appear only in the later effective bundle');"
+      },
+      {
+        "line": 64,
+        "assertion": "select extensions.is(to_jsonb(pg_temp.legacy_digest()),(select doc from draft_results where key='legacy'),'later saved/published renames never leak into the legacy planner');"
+      },
+      {
+        "line": 65,
+        "assertion": "select extensions.ok(not exists(select 1 from jsonb_array_elements(public.plannix_read_lesson_week('21000000-0000-4000-8000-000000000001',pg_temp.monday()+21,pg_temp.t())->'lessons')e where e->>'className'<>'Draft maths' or e->>'roomName'<>'Draft laboratory'),'actual resolved timetable before later effective date retains earlier labels');"
+      },
+      {
+        "line": 66,
+        "assertion": "select extensions.ok(exists(select 1 from jsonb_array_elements(public.plannix_read_lesson_week('21000000-0000-4000-8000-000000000001',pg_temp.monday()+28,pg_temp.t())->'lessons')e where e->>'className'='Later maths' and e->>'roomName'='Later laboratory'),'actual resolved timetable on later effective date uses reviewed renamed labels');"
+      },
+      {
+        "line": 68,
+        "assertion": "select extensions.is((select count(*) from private.plannix_schedule_draft_previews where context_active),0::bigint,'publication contexts are not left active');"
+      },
+      {
+        "line": 69,
+        "assertion": "select extensions.ok(not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='private' and p.proname like 'plannix_p3_%' and (has_function_privilege('authenticated',p.oid,'EXECUTE') or has_function_privilege('service_role',p.oid,'EXECUTE'))),'raw publication delegates and contexts are not executable by app roles');"
+      },
+      {
+        "line": 70,
+        "assertion": "select extensions.ok(not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname like 'plannix_schedule_draft%' and (has_table_privilege('authenticated',c.oid,'TRUNCATE') or has_table_privilege('authenticated',c.oid,'SELECT') or has_table_privilege('service_role',c.oid,'INSERT'))),'all new private tables deny app reads/writes/truncate');"
+      },
+      {
+        "line": 71,
+        "assertion": "select extensions.throws_ok($$select pg_temp.run_role(5,format('select public.plannix_read_schedule_draft(%L,%L)','21000000-0000-4000-8000-000000000002',pg_temp.did()))$$,'42501','P3_DRAFT_SCOPE','another organisation cannot read the draft');"
+      },
+      {
+        "line": 72,
+        "assertion": "select extensions.throws_ok($$select pg_temp.run_role(2,format('select public.plannix_read_schedule_draft(%L,%L)','21000000-0000-4000-8000-000000000001',pg_temp.did()))$$,'42501','P2_PERSONAL_ADMIN_REQUIRED','Staff gains no draft read/write authority');"
+      },
+      {
+        "line": 73,
+        "assertion": "select extensions.ok(not has_function_privilege('anon','public.plannix_save_schedule_draft(uuid,uuid,uuid,bigint,uuid,jsonb)','EXECUTE') and not has_function_privilege('service_role','public.plannix_save_schedule_draft(uuid,uuid,uuid,bigint,uuid,jsonb)','EXECUTE'),'anon and service role cannot save drafts');"
+      },
+      {
+        "line": 76,
+        "assertion": "select extensions.ok(not exists(select 1 from public.plannix_classes where id='81000000-0000-4000-8000-000000000001') and not exists(select 1 from public.plannix_rooms where id='82000000-0000-4000-8000-000000000001'),'draft-only class/room IDs are not inserted into legacy catalogues');"
+      },
+      {
+        "line": 78,
+        "assertion": "select extensions.ok(exists(select 1 from public.plannix_schedule_lines where timeline_id=pg_temp.t() and class_id='81000000-0000-4000-8000-000000000001' and class_name='New draft-only class' and room_name='New draft-only room'),'new identities publish with frozen draft labels and same-org scoped registry');"
+      },
+      {
+        "line": 79,
+        "assertion": "select extensions.is(to_jsonb(pg_temp.legacy_digest()),(select doc from draft_results where key='legacy'),'new draft-only catalogue publication leaves current legacy timetable intact');"
+      },
+      {
+        "line": 82,
+        "assertion": "select extensions.throws_ok($$select pg_temp.preview(4,5)$$,'22023','P3_INCOMPLETE_DRAFT','incomplete saved draft cannot publish');"
+      },
+      {
+        "line": 83,
+        "assertion": "select extensions.is((select count(*) from public.plannix_schedule_versions where timeline_id=pg_temp.t()),3::bigint,'incomplete preview leaves no partial publication');"
+      },
+      {
+        "line": 84,
+        "assertion": "select extensions.throws_ok($$select pg_temp.save(4,jsonb_set(pg_temp.document(),'{classes,0,id}','\"41000000-0000-4000-8000-000000000003\"'),8)$$,'23514','P3_DRAFT_CATALOGUE_SCOPE','foreign catalogue UUID cannot be relabelled as a local draft identity');"
+      },
+      {
+        "line": 85,
+        "assertion": "select extensions.throws_ok($$truncate private.plannix_schedule_draft_identities$$,'23514','P3_DRAFT_TRUNCATE_DISABLED','normal owner TRUNCATE is also guarded');"
+      },
+      {
+        "line": 86,
+        "assertion": "select extensions.throws_ok($$update private.plannix_schedule_draft_revisions set document='{}' where draft_id=pg_temp.did()$$,'23514','P3_DRAFT_REVISION_IMMUTABLE','saved revision payloads cannot be edited in place');"
+      },
+      {
+        "line": 87,
+        "assertion": "select extensions.is((select ready from private.plannix_schedule_release_gate where singleton),false,'release gate remains closed');"
+      },
+      {
+        "line": 89,
+        "assertion": "select extensions.lives_ok($$select public.plannix_save_dated_timetable_sessions((select organisation_id from public.plannix_schedule_timelines where id=pg_temp.t()),'21000000-0000-4000-8000-000000000001','31000000-0000-4000-8000-000000000001',pg_temp.monday(),1,pg_temp.current_response()->'dated'->'sessions')$$,'current legacy planner remains saveable while new timeline is inactive');"
+      },
+      {
+        "line": 96,
+        "assertion": "select extensions.throws_ok($$select pg_temp.prototype_preview(false)$$,'23514','P3_UNBOUND_PROTOTYPE_REVIEW_REQUIRED','unbound prototype publication requires separate review instead of silent adoption');"
+      },
+      {
+        "line": 97,
+        "assertion": "select extensions.throws_ok($$select pg_temp.prototype_preview(true)$$,'23514','P3_UNBOUND_PROTOTYPE_REVIEW_REQUIRED','unbound prototype activation cannot bypass reviewed draft provenance');"
+      },
+      {
+        "line": 106,
+        "assertion": "select extensions.isnt((select doc->>'candidateHash' from review_points where key='beforeLabels'),(select doc->>'candidateHash' from review_points where key='afterLabels'),'candidate digest changes for a label-only draft revision');"
+      },
+      {
+        "line": 111,
+        "assertion": "select extensions.throws_ok($$select pg_temp.wrong_review_hash()$$,'40001','P2_STALE_PREVIEW','new preview cannot commit using an earlier label review digest');"
+      },
+      {
+        "line": 114,
+        "assertion": "select extensions.throws_ok($$select pg_temp.review_preview(1,2)$$,'40001','P2_STALE_PREVIEW','repeating an expired preview ID rejects rather than returning it');"
+      },
+      {
+        "line": 121,
+        "assertion": "select extensions.throws_ok($$select pg_temp.bad_period_option('enabled','null',10)$$,'22023','P3_DRAFT_PERIOD_OPTION','null enabled cannot silently default to an enabled published period');"
+      },
+      {
+        "line": 122,
+        "assertion": "select extensions.throws_ok($$select pg_temp.bad_period_option('visible','null',11)$$,'22023','P3_DRAFT_PERIOD_OPTION','null visible cannot silently default to a visible period');"
+      },
+      {
+        "line": 123,
+        "assertion": "select extensions.throws_ok($$select pg_temp.bad_period_option('type','null',12)$$,'22023','P3_DRAFT_PERIOD_OPTION','null type cannot silently default to teaching');"
+      },
+      {
+        "line": 124,
+        "assertion": "select extensions.throws_ok($$select pg_temp.bad_period_option('enabled','\"true\"',13)$$,'22023','P3_DRAFT_PERIOD_OPTION','string boolean is not accepted as reviewed typed metadata');"
+      },
+      {
+        "line": 135,
+        "assertion": "select extensions.ok(pg_temp.review_supported_layout(0),'saved draft supports overlapping fixed blocks, hidden break and disabled zero-duration lunch');"
+      },
+      {
+        "line": 136,
+        "assertion": "select extensions.ok(pg_temp.review_supported_layout(1),'saved draft supports visible disabled lunch and explicit null nonteaching period numbers');"
+      },
+      {
+        "line": 144,
+        "assertion": "select extensions.throws_ok($$select public.plannix_commit_schedule('21000000-0000-4000-8000-000000000001',pg_temp.uid(95001),pg_temp.uid(95002),(select doc->>'candidateHash' from review_points where key='oldRaw'))$$,'22023','P3_REVIEWED_DRAFT_REQUIRED','old unbound raw preview cannot commit through the public RPC');"
+      },
+      {
+        "line": 145,
+        "assertion": "select extensions.ok(not exists(select 1 from private.plannix_schedule_requests where request_id=pg_temp.uid(95002)),'failed old preview produces no receipt');"
+      },
+      {
+        "line": 146,
+        "assertion": "select extensions.throws_ok($$select pg_temp.run_role(1,'select private.plannix_p3_context(null)')$$,'42501',null,'authenticated RPC caller cannot read or forge allocation context');"
+      },
+      {
+        "line": 147,
+        "assertion": "select extensions.throws_ok($$select pg_temp.run_role(1,'select private.plannix_p3_raw_commit(null,null,null,null)')$$,'42501',null,'authenticated caller cannot invoke private raw commit delegate');"
+      },
+      {
+        "line": 153,
+        "assertion": "select extensions.throws_ok($$select public.plannix_preview_schedule('21000000-0000-4000-8000-000000000001',(select (doc->>'timelineId')::uuid from review_points where key='inactive'),pg_temp.uid(96003),'publish',0,null,jsonb_build_object('draftId',pg_temp.uid(96001),'draftRevision',0))$$,'23514','P1_ACTIVE_ROOM_SCOPE','allocation failure propagates out of real draft validation');"
+      },
+      {
+        "line": 154,
+        "assertion": "select extensions.is((select count(*) from private.plannix_schedule_draft_previews where preview_id=pg_temp.uid(96003)),0::bigint,'failed validation rolls back the trusted binding/context');"
+      },
+      {
+        "line": 155,
+        "assertion": "select extensions.is((select count(*) from public.plannix_schedule_versions where timeline_id=(select (doc->>'timelineId')::uuid from review_points where key='inactive')),0::bigint,'failed validation leaves no partial version');"
+      },
+      {
+        "line": 161,
+        "assertion": "select extensions.throws_ok($$select pg_temp.commit(100,100)$$,'23514','P1_PLANNED_FUTURE_CONFLICT','commit rechecks planning after draft review');"
+      },
+      {
+        "line": 162,
+        "assertion": "select extensions.ok(exists(select 1 from public.plannix_lesson_plans where timeline_id=pg_temp.t() and title='Planning added after review' and notes='https://example.test/review-preserved'),'failed publication preserves intervening planning and links');"
+      },
+      {
+        "line": 163,
+        "assertion": "select extensions.ok(not exists(select 1 from private.plannix_schedule_requests where request_id=pg_temp.uid(75100)),'failed commit rolls back pending durable receipt');"
+      },
+      {
+        "line": 164,
+        "assertion": "select extensions.is((select count(*) from private.plannix_schedule_draft_previews where context_active),0::bigint,'failure after context activation leaves no trusted context active');"
+      },
+      {
+        "line": 168,
+        "assertion": "select extensions.is(pg_temp.commit(1,1),(select doc from draft_results where key='published'),'committed receipt survives preview expiry and later saved draft revisions');"
+      },
+      {
+        "line": 169,
+        "assertion": "select extensions.is((select count(*) from public.plannix_schedule_versions where timeline_id=pg_temp.t()),3::bigint,'expired committed receipt recovery does not republish or allocate lessons');"
+      },
+      {
+        "line": 174,
+        "assertion": "select extensions.is((select count(*) from private.plannix_schedule_drafts),0::bigint,'account erasure removes scoped draft headers');"
+      },
+      {
+        "line": 175,
+        "assertion": "select extensions.is((select count(*) from private.plannix_schedule_draft_revisions),0::bigint,'account erasure removes immutable draft revisions');"
+      },
+      {
+        "line": 176,
+        "assertion": "select extensions.is((select count(*) from private.plannix_schedule_draft_previews),0::bigint,'account erasure removes binding/context records');"
+      },
+      {
+        "line": 177,
+        "assertion": "select extensions.is((select count(*) from private.plannix_schedule_draft_identities),0::bigint,'account erasure removes draft-only identities');"
+      },
+      {
+        "line": 178,
+        "assertion": "select extensions.is((select count(*) from public.plannix_schedule_versions),0::bigint,'provenance FKs do not block authorised erasure');"
+      }
+    ]
+  },
+  {
+    "file": "tests/timetable-p3-part2/contracts.sql",
+    "assertionsNotRunByCurrentRunner": 65,
+    "rows": [
+      {
+        "line": 24,
+        "assertion": "select extensions.is((select (v#>>'{reconciliation,pendingDecisions}')::int from rs where k='pending'),1,'resource-only removed lesson requires one explicit decision; blank plan does not');"
+      },
+      {
+        "line": 25,
+        "assertion": "select extensions.is((select v->>'publishable' from rs where k='pending'),'false','pending decisions cannot publish');"
+      },
+      {
+        "line": 26,
+        "assertion": "select extensions.throws_ok($$select pg_temp.commit(2,2)$$,'23514','P32_RECONCILIATION_REQUIRED','no implicit discard/cancel of removed planned lesson');"
+      },
+      {
+        "line": 27,
+        "assertion": "select extensions.is((select count(*) from public.plannix_schedule_versions),1::bigint,'rejected pending publication leaves no version');"
+      },
+      {
+        "line": 29,
+        "assertion": "select extensions.throws_ok($$select pg_temp.preview(1,3,'[{\"occurrenceId\":\"01000000-0000-4000-8000-000000999999\",\"choice\":\"retain_cancelled\"}]')$$,'22023','P32_INVALID_DECISIONS','foreign/unaffected decisions reject');"
+      },
+      {
+        "line": 31,
+        "assertion": "select extensions.is((select v->>'publishable' from rs where k='reviewed'),'true','explicit cancelled retention allows publication');"
+      },
+      {
+        "line": 32,
+        "assertion": "select extensions.isnt((select v->>'candidateHash' from rs where k='reviewed'),(select v->>'candidateHash' from rs where k='pending'),'decisions belong to the reviewed hash');"
+      },
+      {
+        "line": 35,
+        "assertion": "select extensions.throws_ok($$select pg_temp.preview(1,4,pg_temp.choices())$$,'40001','P32_STALE_RECONCILIATION','reusing a preview after planning changes reports stale reconciliation, not a changed draft');"
+      },
+      {
+        "line": 36,
+        "assertion": "select extensions.throws_ok($$select pg_temp.commit(4,4)$$,'40001','P32_STALE_RECONCILIATION','intervening content invalidates reviewed decisions');"
+      },
+      {
+        "line": 37,
+        "assertion": "select extensions.ok(not exists(select 1 from private.plannix_schedule_requests where request_id=pg_temp.uid(174004)),'stale publication creates no receipt');"
+      },
+      {
+        "line": 40,
+        "assertion": "select extensions.throws_ok($$select pg_temp.commit(10,10)$$,'40001','P32_STALE_RECONCILIATION','intervening URL edit invalidates decisions without losing links');"
+      },
+      {
+        "line": 47,
+        "assertion": "select extensions.throws_ok($$select pg_temp.commit(5,5)$$,'P0001','synthetic seal failure','mid-publication failure rolls back the complete publication');"
+      },
+      {
+        "line": 49,
+        "assertion": "select extensions.is(to_jsonb(pg_temp.model_digest()),(select v from rs where k='rollbackDigest'),'failed multi-row publication preserves all model, ledger, resource and preview rows byte for byte');"
+      },
+      {
+        "line": 50,
+        "assertion": "select extensions.ok(not exists(select 1 from public.plannix_lesson_exceptions where occurrence_id=(select id from sample where kind='removed')),'failed seal leaves removed resource-only lesson uncancelled');"
+      },
+      {
+        "line": 51,
+        "assertion": "select extensions.is((select count(*) from public.plannix_schedule_versions),1::bigint,'failed seal retains only original version');"
+      },
+      {
+        "line": 52,
+        "assertion": "select extensions.is((select count(*) from private.plannix_schedule_draft_previews where context_active),0::bigint,'no context leaks on failure');"
+      },
+      {
+        "line": 54,
+        "assertion": "select extensions.is(pg_temp.commit(5,5),(select v from rs where k='result'),'lost response recovers original immutable receipt without another publication');"
+      },
+      {
+        "line": 55,
+        "assertion": "select extensions.is(public.plannix_schedule_request_status('21000000-0000-4000-8000-000000000001',pg_temp.uid(174005))->'result',(select v from rs where k='result'),'separate request status confirms committed reconciliation');"
+      },
+      {
+        "line": 56,
+        "assertion": "select extensions.is((select count(*) from public.plannix_schedule_versions),2::bigint,'recovery creates no duplicate version');"
+      },
+      {
+        "line": 57,
+        "assertion": "select extensions.is((select v#>'{reconciliation,retainedCancelled}' from rs where k='result'),pg_temp.choices(),'original receipt records the exact confirmed retention choices');"
+      },
+      {
+        "line": 58,
+        "assertion": "select extensions.throws_ok($$select pg_temp.commit(2,5)$$,'22023','P2_REQUEST_ID_REUSED','committed ID cannot be reused for different decisions or preview');"
+      },
+      {
+        "line": 59,
+        "assertion": "select extensions.ok(exists(select 1 from public.plannix_lesson_occurrences o join public.plannix_lesson_plans p on p.occurrence_id=o.id where o.timeline_id=pg_temp.t() and o.series_id=pg_temp.uid(171002) and o.nominal_week=pg_temp.monday()+28 and o.superseded and p.title='' and not private.plannix_edit_text_populated(p.notes)),'blank removed plan is retained without requiring deletion or a choice');"
+      },
+      {
+        "line": 60,
+        "assertion": "select extensions.ok(exists(select 1 from public.plannix_lesson_occurrences o join public.plannix_lesson_exceptions x on x.occurrence_id=o.id where o.timeline_id=pg_temp.t() and o.series_id=pg_temp.uid(171001) and o.nominal_week=pg_temp.monday()+28 and not o.superseded and x.cancelled),'continuing cancellation survives repeating publication');"
+      },
+      {
+        "line": 61,
+        "assertion": "select extensions.is((select jsonb_agg(to_jsonb(o) order by id) from public.plannix_lesson_occurrences o where timeline_id=pg_temp.t() and base_date<pg_temp.monday()+21),(select v from rs where k='earlier'),'earlier lessons retain their exact identities and scheduling');"
+      },
+      {
+        "line": 62,
+        "assertion": "select extensions.ok(exists(select 1 from sample s join public.plannix_lesson_occurrences o on o.id=s.id where kind='continuing' and o.base_date=o.nominal_week+2 and not o.superseded),'continuing series/class keeps lesson ID across baseline slot change');"
+      },
+      {
+        "line": 63,
+        "assertion": "select extensions.is((select title from public.plannix_lesson_plans where occurrence_id=(select id from sample where kind='continuing')),'New committed planning','continuing lesson keeps latest plan text');"
+      },
+      {
+        "line": 64,
+        "assertion": "select extensions.is((select count(*) from public.plannix_lesson_resources where id in (pg_temp.uid(175001),pg_temp.uid(175002)) and not removed),2::bigint,'continuing and retained URL associations keep their IDs');"
+      },
+      {
+        "line": 65,
+        "assertion": "select extensions.ok(exists(select 1 from sample s join public.plannix_lesson_exceptions x on x.occurrence_id=s.id join public.plannix_lesson_occurrences o on o.id=s.id where kind='removed' and x.cancelled and not o.superseded),'removed lesson is retained as cancelled, content intact');"
+      },
+      {
+        "line": 66,
+        "assertion": "select extensions.ok(not exists(select 1 from public.plannix_lesson_occurrences o join public.plannix_lesson_plans p on p.occurrence_id=o.id where o.timeline_id=pg_temp.t() and o.series_id=pg_temp.uid(171003)),'replacement line has new IDs and blank planning');"
+      },
+      {
+        "line": 67,
+        "assertion": "select extensions.ok(not exists(select 1 from public.plannix_lesson_occurrences o join public.plannix_lesson_resources r on r.occurrence_id=o.id where o.timeline_id=pg_temp.t() and o.series_id=pg_temp.uid(171003)),'replacement never inherits URLs by coincident slot');"
+      },
+      {
+        "line": 68,
+        "assertion": "select extensions.ok(exists(select 1 from sample s join public.plannix_lesson_exceptions x on x.occurrence_id=s.id join public.plannix_schedule_versions v on v.id=x.target_version_id where kind='continuing' and x.date_override=s.nominal_week+3 and v.effective_from=pg_temp.monday()+21),'compatible typed exception keeps actual date and binds new frozen version');"
+      },
+      {
+        "line": 69,
+        "assertion": "select extensions.is((select count(*) from private.plannix_lesson_occupancy where occurrence_id=(select id from sample where kind='removed')),0::bigint,'retained cancelled lesson releases occupancy');"
+      },
+      {
+        "line": 70,
+        "assertion": "select extensions.is((select count(*) from private.plannix_schedule_release_gate where ready),0::bigint,'release gate stays closed');"
+      },
+      {
+        "line": 71,
+        "assertion": "select extensions.ok(not has_function_privilege('authenticated','private.plannix_p32_apply(uuid,uuid,date)','EXECUTE'),'direct RPC cannot invoke privileged reconciliation helper');"
+      },
+      {
+        "line": 72,
+        "assertion": "select extensions.ok(not has_column_privilege('authenticated','private.plannix_schedule_draft_previews','reconciliation','UPDATE'),'app cannot forge stored reconciliation snapshot');"
+      },
+      {
+        "line": 79,
+        "assertion": "select extensions.throws_ok($$select pg_temp.preview(2,6)$$,'23P01',null,'preview rejects clash between carried exception and newly published lesson');"
+      },
+      {
+        "line": 80,
+        "assertion": "select extensions.is((select count(*) from public.plannix_schedule_versions),2::bigint,'clashing preview leaves no partial versions');"
+      },
+      {
+        "line": 81,
+        "assertion": "select extensions.is(to_jsonb(pg_temp.model_digest()),(select v from rs where k='clashDigest'),'clashing preview preserves every affected model and receipt row');"
+      },
+      {
+        "line": 82,
+        "assertion": "select extensions.is((select count(*) from private.plannix_schedule_draft_previews where preview_id=pg_temp.uid(173006)),0::bigint,'clashing preview rolls back review binding');"
+      },
+      {
+        "line": 86,
+        "assertion": "select extensions.is((select v->>'publishable' from rs where k='exceptionConflict'),'false','incompatible exception returns a nonpublishable review');"
+      },
+      {
+        "line": 87,
+        "assertion": "select extensions.ok(exists(select 1 from jsonb_array_elements((select v#>'{reconciliation,items}' from rs where k='exceptionConflict'))e where e->>'conflict'='exception_destination_changed'),'changed exception destination is identifiable for review');"
+      },
+      {
+        "line": 88,
+        "assertion": "select extensions.throws_ok($$select pg_temp.commit(7,7)$$,'23514','P32_RECONCILIATION_REQUIRED','exception conflict cannot commit by accepting hash');"
+      },
+      {
+        "line": 92,
+        "assertion": "select extensions.ok(exists(select 1 from jsonb_array_elements((select v#>'{reconciliation,items}' from rs where k='ambiguous'))e where e->>'conflict'='lineage_class_changed'),'same series with changed class requires draft revision, never slot matching');"
+      },
+      {
+        "line": 93,
+        "assertion": "select extensions.throws_ok($$select pg_temp.commit(8,8)$$,'23514','P32_RECONCILIATION_REQUIRED','ambiguous class identity blocks publication');"
+      },
+      {
+        "line": 98,
+        "assertion": "select extensions.is((select v->>'publishable' from rs where k='protected'),'false','future baseline moved into completed/current date cannot be overwritten');"
+      },
+      {
+        "line": 99,
+        "assertion": "select extensions.throws_ok($$select pg_temp.commit(9,9)$$,'23514','P32_RECONCILIATION_REQUIRED','protected history has no decision override');"
+      },
+      {
+        "line": 100,
+        "assertion": "select extensions.is((select count(*) from public.plannix_schedule_versions),2::bigint,'all later invalid publications leave last committed history intact');"
+      },
+      {
+        "line": 101,
+        "assertion": "select extensions.ok(not exists(select 1 from private.plannix_schedule_draft_previews where context_active),'all rejected operations leave no active allocation context');"
+      },
+      {
+        "line": 107,
+        "assertion": "select extensions.ok(exists(select 1 from jsonb_array_elements((select v#>'{reconciliation,items}' from rs where k='crossing'))e where e->>'conflict'='exception_crosses_effective_boundary'),'earlier resolved dates cannot silently adopt post-boundary catalogue labels');"
+      },
+      {
+        "line": 108,
+        "assertion": "select extensions.throws_ok($$select pg_temp.commit(11,11)$$,'23514','P32_RECONCILIATION_REQUIRED','cross-boundary exception requires review rather than mutation');"
+      },
+      {
+        "line": 136,
+        "assertion": "select extensions.is((select (value#>>'{reconciliation,pendingDecisions}')::int from earlier_review where key='pending'),1,'removed earlier-baseline lesson moved after boundary requires explicit retention');"
+      },
+      {
+        "line": 137,
+        "assertion": "select extensions.is((select value->>'publishable' from earlier_review where key='pending'),'false','an earlier baseline cannot bypass removed-series review');"
+      },
+      {
+        "line": 146,
+        "assertion": "select extensions.lives_ok('select pg_temp.earlier_past_baseline_trial()','retention of a future moved lesson still works after its nominal baseline has passed');"
+      },
+      {
+        "line": 149,
+        "assertion": "select extensions.ok(exists(select 1 from public.plannix_lesson_exceptions x,earlier_review s where s.key='state' and x.occurrence_id=(s.value->>'removedId')::uuid and x.cancelled),'explicit retention cancels removed earlier-baseline lesson without deleting it');"
+      },
+      {
+        "line": 150,
+        "assertion": "select extensions.is((select count(*) from public.plannix_lesson_plans p,earlier_review s where s.key='state' and p.occurrence_id in ((s.value->>'removedId')::uuid,(s.value->>'continuingId')::uuid) and p.title='Synthetic earlier plan' and p.notes='https://example.test/earlier-notes'),2::bigint,'both earlier-baseline plans and notes remain intact');"
+      },
+      {
+        "line": 151,
+        "assertion": "select extensions.is((select count(*) from public.plannix_lesson_resources where id in (pg_temp.uid(182000),pg_temp.uid(182001)) and not removed),2::bigint,'earlier-baseline resources retain original IDs and associations');"
+      },
+      {
+        "line": 152,
+        "assertion": "select extensions.ok(exists(select 1 from public.plannix_lesson_occurrences o join public.plannix_lesson_exceptions x on x.occurrence_id=o.id,earlier_review s where s.key='state' and o.id=(s.value->>'continuingId')::uuid and o.version_id=(s.value->>'oldVersion')::uuid and x.target_version_id<>(s.value->>'oldVersion')::uuid and x.date_override=pg_temp.monday()+39 and not x.cancelled),'continuing earlier baseline stays frozen while its compatible future destination rebinds');"
+      },
+      {
+        "line": 153,
+        "assertion": "select extensions.is(public.plannix_schedule_request_status('21000000-0000-4000-8000-000000000001',pg_temp.uid(183000))->'result',(select value from earlier_review where key='receipt'),'original receipt confirms cross-boundary reconciliation without replay');"
+      },
+      {
+        "line": 154,
+        "assertion": "select extensions.ok(exists(select 1 from earlier_review s cross join lateral jsonb_array_elements(public.plannix_read_lesson_week('21000000-0000-4000-8000-000000000001',pg_temp.monday()+35,(s.value->>'timelineId')::uuid)->'lessons')e where s.key='state' and e->>'id'=s.value->>'continuingId' and e->>'className'='Original class' and (e->>'date')::date=pg_temp.monday()+39 and (e->>'startTime')::time='09:00' and e->>'title'='Synthetic earlier plan'),'canonical read retains earlier lesson labels, actual placement and plan after version rebind');"
+      },
+      {
+        "line": 155,
+        "assertion": "select extensions.ok(exists(select 1 from earlier_review s cross join lateral jsonb_array_elements(public.plannix_read_lesson_week('21000000-0000-4000-8000-000000000001',pg_temp.monday()+35,(s.value->>'timelineId')::uuid)->'lessons')e where s.key='state' and e->>'id'=s.value->>'removedId' and e->>'className'='Original class' and e->>'roomName'='Synthetic room' and (e->>'cancelled')::boolean and jsonb_array_length(e->'resources')=1),'canonical read preserves cancelled lesson content and archived room label');"
+      },
+      {
+        "line": 158,
+        "assertion": "select extensions.ok(exists(select 1 from public.plannix_lesson_exceptions x,earlier_review s where s.key='state' and x.occurrence_id=(s.value->>'removedId')::uuid and x.room_overridden and x.room_id='91000000-0000-4000-8000-000000000001' and x.room_name='Synthetic room'),'retention preserves the archived room override without revalidating it as a new assignment');"
+      },
+      {
+        "line": 165,
+        "assertion": "select extensions.is((select to_jsonb(x.revision) from public.plannix_lesson_exceptions x,earlier_review s where s.key='state' and x.occurrence_id=(s.value->>'removedId')::uuid),(select value from earlier_review where key='cancelRevision'),'already cancelled retention does not rewrite a pinned old-version exception');"
+      },
+      {
+        "line": 166,
+        "assertion": "select extensions.is((select count(*) from public.plannix_lesson_resources where id in (pg_temp.uid(182000),pg_temp.uid(182001)) and not removed),2::bigint,'later removal still preserves both original resource records');"
+      },
+      {
+        "line": 171,
+        "assertion": "select extensions.ok(exists(select 1 from jsonb_array_elements((select value#>'{reconciliation,items}' from earlier_review where key='untyped'))e where e->>'conflict'='untyped_destination'),'removed untyped exception requires prototype review instead of cancelled-retention bypass');"
+      },
+      {
+        "line": 172,
+        "assertion": "select extensions.is((select value->>'publishable' from earlier_review where key='untyped'),'false','untyped earlier-baseline prototype cannot be published as a cancelled substitute');"
+      }
+    ]
+  },
+  {
+    "file": "tests/timetable-p3-part3/contracts.sql",
+    "assertionsNotRunByCurrentRunner": 22,
+    "rows": [
+      {
+        "line": 6,
+        "assertion": "select extensions.is((select v->>'academicYearId' from workspace_test where k='workspace'),'21000000-0000-4000-8000-000000000001','workspace is scoped to selected academic year');"
+      },
+      {
+        "line": 7,
+        "assertion": "select extensions.ok(exists(select 1 from jsonb_array_elements((select v->'savedCalendar' from workspace_test where k='workspace'))c where c->>'label'='Saved INSET row' and c->>'holidayType'='school'),'saved Settings INSET is returned as a scoped school closure');"
+      },
+      {
+        "line": 8,
+        "assertion": "select extensions.ok(not exists(select 1 from jsonb_array_elements((select v->'savedCalendar' from workspace_test where k='workspace'))c where c->>'label'='Other private closure'),'workspace never copies another organisation calendar');"
+      },
+      {
+        "line": 9,
+        "assertion": "select extensions.is((select v->>'releaseReady' from workspace_test where k='workspace'),'false','workspace exposes no activation permission while gate closed');"
+      },
+      {
+        "line": 10,
+        "assertion": "select extensions.is(jsonb_build_array((select count(*) from public.plannix_schedule_timelines),(select count(*) from private.plannix_schedule_drafts),(select count(*) from public.plannix_lesson_occurrences)),(select v from workspace_test where k='before'),'workspace GET creates no drafts, selection or occurrences');"
+      },
+      {
+        "line": 11,
+        "assertion": "select extensions.throws_ok($$select pg_temp.run_role(2,'select public.plannix_schedule_workspace(''21000000-0000-4000-8000-000000000001'')')$$,'42501','P2_PERSONAL_ADMIN_REQUIRED','Staff cannot discover personal owner draft contents');"
+      },
+      {
+        "line": 12,
+        "assertion": "select extensions.throws_ok($$select pg_temp.run_role(5,'select public.plannix_schedule_workspace(''21000000-0000-4000-8000-000000000001'')')$$,'42501','P2_PERSONAL_ADMIN_REQUIRED','other organisation cannot discover workspace');"
+      },
+      {
+        "line": 13,
+        "assertion": "select extensions.ok(not has_function_privilege('anon','public.plannix_schedule_workspace(uuid)','EXECUTE') and not has_function_privilege('service_role','public.plannix_schedule_workspace(uuid)','EXECUTE'),'anon and service_role cannot execute workspace RPC');"
+      },
+      {
+        "line": 18,
+        "assertion": "select extensions.is((select count(*) from public.plannix_lesson_occurrences where timeline_id=pg_temp.t() and base_date=pg_temp.monday()+11),0::bigint,'saved Settings closure copied through draft publication excludes lessons');"
+      },
+      {
+        "line": 22,
+        "assertion": "select extensions.ok(not exists(select 1 from jsonb_array_elements((select v#>'{reconciliation,items}' from workspace_test where k='review'))e where e->>'reviewToken' is null),'every affected lesson has an opaque review token');"
+      },
+      {
+        "line": 23,
+        "assertion": "select extensions.ok(position('private-fixture' in (select v::text from workspace_test where k='review'))=0,'review tokens expose no plan text or URL values');"
+      },
+      {
+        "line": 27,
+        "assertion": "select extensions.ok(exists(select 1 from jsonb_array_elements((select v#>'{reconciliation,items}' from workspace_test where k='review'))a join jsonb_array_elements((select v#>'{reconciliation,items}' from workspace_test where k='refreshed'))b on a->>'occurrenceId'=b->>'occurrenceId' where a->>'occurrenceId'=(select id::text from changed33) and a->>'reviewToken'<>b->>'reviewToken'),'a changed lesson requires its choice to be checked again');"
+      },
+      {
+        "line": 28,
+        "assertion": "select extensions.ok(not exists(select 1 from jsonb_array_elements((select v#>'{reconciliation,items}' from workspace_test where k='review'))a join jsonb_array_elements((select v#>'{reconciliation,items}' from workspace_test where k='refreshed'))b on a->>'occurrenceId'=b->>'occurrenceId' where a->>'occurrenceId'<>(select id::text from changed33) and a->>'reviewToken'<>b->>'reviewToken'),'unchanged lessons keep their individual review tokens after another plan edit');"
+      },
+      {
+        "line": 29,
+        "assertion": "select extensions.throws_ok($$select public.plannix_commit_schedule('21000000-0000-4000-8000-000000000001',pg_temp.uid(193005),pg_temp.uid(193007),(select v->>'candidateHash' from workspace_test where k='review'))$$,'40001','P33_PLANS_CHANGED','direct RPC rejects any plan edit after preview with truthful domain classification');"
+      },
+      {
+        "line": 30,
+        "assertion": "select extensions.ok(not exists(select 1 from private.plannix_schedule_requests where request_id=pg_temp.uid(193007)),'stale publication creates no receipt');"
+      },
+      {
+        "line": 31,
+        "assertion": "select extensions.is((select count(*) from public.plannix_schedule_versions where timeline_id=pg_temp.t()),1::bigint,'stale publication preserves existing timetable');"
+      },
+      {
+        "line": 32,
+        "assertion": "select extensions.is((public.plannix_schedule_workspace('21000000-0000-4000-8000-000000000001')#>>'{timelines,0,drafts,0,revision}')::int,1,'workspace reload returns current saved draft revision');"
+      },
+      {
+        "line": 36,
+        "assertion": "select extensions.is(public.plannix_read_schedule_draft('21000000-0000-4000-8000-000000000001',pg_temp.uid(193090))#>'{document,editor}',pg_temp.editor33(),'familiar layout and class preferences survive saved draft reload');"
+      },
+      {
+        "line": 37,
+        "assertion": "select extensions.throws_ok($$select private.plannix_p33_validate_editor(pg_temp.doc33()||jsonb_build_object('editor',jsonb_set(pg_temp.editor33(),'{classes,0,frequency}','0')))$$,'22023','P33_EDITOR_CLASSES','invalid class frequency rejects without a draft save');"
+      },
+      {
+        "line": 38,
+        "assertion": "select extensions.throws_ok($$select private.plannix_p33_validate_editor(pg_temp.doc33()||jsonb_build_object('editor',jsonb_set(pg_temp.editor33(),'{classes,0,defaultRoomId}','\"91000000-0000-4000-8000-000000000009\"')))$$,'22023','P33_EDITOR_CLASSES','default room must be declared in this scoped draft');"
+      },
+      {
+        "line": 39,
+        "assertion": "select extensions.throws_ok($$select private.plannix_p33_validate_editor(pg_temp.doc33()||jsonb_build_object('editor','{}'::jsonb))$$,'22023','P33_EDITOR_PREFERENCES','incomplete editor preferences reject');"
+      },
+      {
+        "line": 40,
+        "assertion": "select extensions.ok(not has_function_privilege('authenticated','private.plannix_p33_validate_editor(jsonb)','EXECUTE'),'editor validator remains owner-only');"
+      }
+    ]
+  }
+]

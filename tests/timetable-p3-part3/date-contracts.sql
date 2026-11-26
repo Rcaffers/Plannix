@@ -1,0 +1,133 @@
+-- Runner supplies real personal identities/catalog and fixed London today.
+-- Dates: year starts in the past; the version boundary is a future Wednesday.
+update public.plannix_academic_years set start_date='2026-09-02',end_date='2027-07-30' where id='21000000-0000-4000-8000-000000000001';
+insert into p1_state values('timeline',private.plannix_p1_prepare('21000000-0000-4000-8000-000000000001'));
+create function pg_temp.did33() returns uuid language sql as $$select pg_temp.uid(230000)$$;
+create function pg_temp.date_doc() returns jsonb language sql as $$select jsonb_build_object('effectiveFrom','2026-09-02','anchorMonday','2026-08-31','cadence',2,'periods',pg_temp.periods(),'classes',jsonb_build_array(jsonb_build_object('id','41000000-0000-4000-8000-000000000001','name','Old class')),'rooms',jsonb_build_array(jsonb_build_object('id','91000000-0000-4000-8000-000000000001','name','Old room','active',true)),'closures',jsonb_build_array(jsonb_build_object('id',pg_temp.uid(231000),'label','INSET','start','2026-09-03','end','2026-09-03','holidayType','school','closureType','closure'),jsonb_build_object('id',pg_temp.uid(231001),'label','Full closed week','start','2026-09-07','end','2026-09-11','holidayType','school','closureType','holiday')),'lines',(select jsonb_agg(jsonb_build_object('seriesId',pg_temp.uid(232000+w*10+d),'classId','41000000-0000-4000-8000-000000000001','week',w,'day',d,'periodId','33000000-0000-4000-8000-000000000001','roomId','91000000-0000-4000-8000-000000000001')) from generate_series(0,1)w cross join generate_series(0,4)d))$$;
+create function pg_temp.ds(rev bigint,doc jsonb,n int) returns jsonb language sql as $$select public.plannix_save_schedule_draft('21000000-0000-4000-8000-000000000001',pg_temp.t(),pg_temp.did33(),rev,pg_temp.uid(233000+n),doc)$$;
+create function pg_temp.dp(rev bigint,n int,choices jsonb default '[]') returns jsonb language sql as $$select public.plannix_preview_schedule('21000000-0000-4000-8000-000000000001',pg_temp.t(),pg_temp.uid(234000+n),'publish',(select revision from public.plannix_schedule_timelines where id=pg_temp.t()),(select revision from public.plannix_schedule_selection where academic_year_id='21000000-0000-4000-8000-000000000001'),jsonb_build_object('draftId',pg_temp.did33(),'draftRevision',rev,'decisions',choices))$$;
+create function pg_temp.dc(n int,op int) returns jsonb language sql as $$select public.plannix_commit_schedule('21000000-0000-4000-8000-000000000001',pg_temp.uid(234000+n),pg_temp.uid(235000+op),(select payload_hash from private.plannix_schedule_previews where id=pg_temp.uid(234000+n)))$$;
+create temp table dates33(k text primary key,v jsonb);
+select pg_temp.ds(null,pg_temp.date_doc(),1);
+insert into dates33 values('first',pg_temp.dp(0,1));
+select extensions.ok((select count(*)=0 from public.plannix_lesson_occurrences where timeline_id=pg_temp.t()),'past first preview rolls back trial occurrence creation');
+select extensions.is((select v#>>'{summary,weekPreview,weekStartDate}' from dates33 where k='first'),'2026-08-31','midweek first preview retains calendar Monday');
+insert into dates33 values('firstReceipt',pg_temp.dc(1,1));
+select extensions.is((select min(base_date)::text from public.plannix_lesson_occurrences where timeline_id=pg_temp.t()),'2026-09-02','past Wednesday academic-year start is allocated exactly');
+select extensions.ok(not exists(select 1 from public.plannix_lesson_occurrences where timeline_id=pg_temp.t() and base_date<'2026-09-02'),'nothing allocated before the saved Settings start');
+select extensions.ok(not exists(select 1 from public.plannix_lesson_plans p join public.plannix_lesson_occurrences o on o.id=p.occurrence_id where o.timeline_id=pg_temp.t()) and not exists(select 1 from public.plannix_lesson_resources r where r.timeline_id=pg_temp.t()),'first lessons have blank planning without fabricated rows');
+select extensions.ok(not exists(select 1 from public.plannix_lesson_occurrences where timeline_id=pg_temp.t() and (base_date='2026-09-03' or base_date between '2026-09-07' and '2026-09-11')),'saved INSET and full closure exclude lessons');
+select extensions.is((select private.plannix_schedule_week_code(id,'2026-09-14')::int from public.plannix_schedule_versions where timeline_id=pg_temp.t()),1,'partial initial week counts and full closed week pauses A/B');
+select extensions.is((select private.plannix_schedule_week_code(id,'2026-09-21')::int from public.plannix_schedule_versions where timeline_id=pg_temp.t()),0,'A/B continues after paused week');
+select extensions.ok(not exists(select 1 from public.plannix_schedule_selection where academic_year_id='21000000-0000-4000-8000-000000000001' and active),'backdated coverage does not activate the planner');
+select extensions.throws_ok($$update public.plannix_lesson_occurrences set revision=revision+1 where timeline_id=pg_temp.t() and base_date='2026-09-02'$$,'23514','P1_COMPLETED_OR_TODAY_SCHEDULE_PROTECTED','initialization does not allow later historical updates');
+-- Ordinary planning edits to future lessons must survive an effective Wednesday.
+insert into public.plannix_lesson_plans(occurrence_id,timeline_id,organisation_id,title,notes) select id,timeline_id,organisation_id,'Keep title','Keep private notes' from public.plannix_lesson_occurrences where timeline_id=pg_temp.t() and base_date between '2026-11-30' and '2026-12-04';
+insert into public.plannix_lesson_resources(occurrence_id,timeline_id,organisation_id,url,label) select id,timeline_id,organisation_id,'https://example.test/kept','Keep link' from public.plannix_lesson_occurrences where timeline_id=pg_temp.t() and base_date between '2026-11-30' and '2026-12-04';
+create temp table before33 as select o.*,to_jsonb(p) plan,(select jsonb_agg(to_jsonb(r) order by r.id) from public.plannix_lesson_resources r where r.occurrence_id=o.id) resources from public.plannix_lesson_occurrences o left join public.plannix_lesson_plans p on p.occurrence_id=o.id where o.timeline_id=pg_temp.t() and o.base_date between '2026-11-30' and '2026-12-04';
+create function pg_temp.change_doc() returns jsonb language sql as $$select jsonb_set(jsonb_set(jsonb_set(pg_temp.date_doc(),'{effectiveFrom}','"2026-12-02"'),'{classes,0,name}','"New class"'),'{rooms,0,name}','"New room"')$$;
+select pg_temp.ds(0,pg_temp.change_doc(),2);
+insert into dates33 values('wednesday',pg_temp.dp(1,2));
+select extensions.is((select v->>'publishable' from dates33 where k='wednesday'),'true','Wednesday update is publishable with continuing planning');
+select extensions.ok(not ((select v#>'{summary,weekPreview}' from dates33 where k='wednesday')::text like '%Keep private notes%') and not ((select v#>'{summary,weekPreview}' from dates33 where k='wednesday')::text like '%example.test%'),'week preview returns no plan bodies or resource URL values');
+select extensions.ok(exists(select 1 from jsonb_array_elements((select v#>'{summary,weekPreview,lessons}' from dates33 where k='wednesday'))e where e->>'date'='2026-11-30' and e->>'className'='Old class') and exists(select 1 from jsonb_array_elements((select v#>'{summary,weekPreview,lessons}' from dates33 where k='wednesday'))e where e->>'date'='2026-12-02' and e->>'className'='New class'),'split-week preview combines old Monday and new Wednesday labels');
+insert into dates33 values('wedReceipt',pg_temp.dc(2,2));
+select extensions.ok(not exists(select 1 from before33 b join public.plannix_lesson_occurrences o on o.id=b.id where b.base_date<'2026-12-02' and to_jsonb(o) is distinct from (to_jsonb(b)-'plan'-'resources')),'Monday and Tuesday baseline rows remain byte-for-byte intact');
+select extensions.ok(not exists(select 1 from before33 b left join public.plannix_lesson_occurrences o on o.id=b.id where o.id is null or o.superseded),'continuing lesson IDs survive the split');
+select extensions.ok(not exists(select 1 from before33 b join public.plannix_lesson_plans p on p.occurrence_id=b.id where to_jsonb(p) is distinct from b.plan),'continuing plan rows remain intact');
+select extensions.ok(not exists(select 1 from before33 b where b.resources is distinct from (select jsonb_agg(to_jsonb(r) order by r.id) from public.plannix_lesson_resources r where r.occurrence_id=b.id)),'continuing resource IDs and values remain intact');
+select extensions.is((select private.plannix_schedule_week_code(id,'2026-11-30')::int from public.plannix_schedule_versions where timeline_id=pg_temp.t() and effective_from='2026-09-02'),(select private.plannix_schedule_week_code(id,'2026-11-30')::int from public.plannix_schedule_versions where timeline_id=pg_temp.t() and effective_from='2026-12-02'),'A/B does not restart at Wednesday');
+select extensions.is(pg_temp.dc(2,2),(select v from dates33 where k='wedReceipt'),'duplicate or lost reply returns original receipt');
+select extensions.is(public.plannix_schedule_request_status('21000000-0000-4000-8000-000000000001',pg_temp.uid(235002))->'result',(select v from dates33 where k='wedReceipt'),'original request status resolves uncertain publication');
+select extensions.ok(private.plannix_p33_cutover_valid(pg_temp.t(),'2026-12-03'),'go-live may be later than first timetable coverage');
+select extensions.ok(not private.plannix_p33_cutover_valid(pg_temp.t(),'2026-11-24'),'go-live may not backdate activation');
+select extensions.ok(not (select ready from private.plannix_schedule_release_gate where singleton),'release gate is still closed');
+
+-- Whole-row digest includes all derived bookkeeping, previews and receipts.
+create function pg_temp.date_digest() returns text language plpgsql as $$declare rel text;part text;whole text:='';begin
+ foreach rel in array array['public.plannix_schedule_timelines','public.plannix_schedule_selection','public.plannix_schedule_versions','public.plannix_schedule_series','public.plannix_schedule_lines','public.plannix_schedule_periods','public.plannix_schedule_closures','public.plannix_lesson_occurrences','public.plannix_lesson_exceptions','public.plannix_lesson_plans','public.plannix_lesson_resources','public.plannix_lesson_content_revisions','private.plannix_lesson_occupancy','private.plannix_schedule_previews','private.plannix_schedule_draft_previews','private.plannix_schedule_requests','public.plannix_schedule_audit'] loop
+ execute format('select coalesce(jsonb_agg(j order by j::text),''[]''::jsonb)::text from (select to_jsonb(r)j from %s r)s',rel) into part;whole:=whole||rel||part;
+ end loop;return encode(sha256(convert_to(whole,'UTF8')),'hex');end$$;
+insert into public.plannix_lesson_exceptions(occurrence_id,timeline_id,organisation_id,date_override,target_version_id,target_period_id,start_time,end_time,period_label)
+select o.id,o.timeline_id,o.organisation_id,'2026-12-09',p.version_id,p.id,p.start_time,p.end_time,p.label from public.plannix_lesson_occurrences o join public.plannix_schedule_periods p on p.version_id=(select id from public.plannix_schedule_versions where timeline_id=pg_temp.t() and effective_from='2026-12-02') and p.id='33000000-0000-4000-8000-000000000002' where o.timeline_id=pg_temp.t() and o.base_date='2026-12-07';
+insert into public.plannix_lesson_plans(occurrence_id,timeline_id,organisation_id,title,notes) select id,timeline_id,organisation_id,'Moved plan','Preserve moved notes' from public.plannix_lesson_occurrences where timeline_id=pg_temp.t() and base_date='2026-12-07';
+create temp table moved33 as select o.*,to_jsonb(x) exception,to_jsonb(p) plan from public.plannix_lesson_occurrences o join public.plannix_lesson_exceptions x on x.occurrence_id=o.id left join public.plannix_lesson_plans p on p.occurrence_id=o.id where o.timeline_id=pg_temp.t() and o.base_date='2026-12-07';
+create function pg_temp.later33() returns jsonb language sql as $$select jsonb_set(pg_temp.change_doc(),'{effectiveFrom}','"2026-12-09"')$$;
+select pg_temp.ds(1,pg_temp.later33()||jsonb_build_object('lines',(pg_temp.later33()->'lines')||(select jsonb_agg(jsonb_build_object('seriesId',pg_temp.uid(239000+w),'classId','41000000-0000-4000-8000-000000000001','week',w,'day',2,'periodId','33000000-0000-4000-8000-000000000002','roomId',null)) from generate_series(0,1)w)),3);
+insert into dates33 values('clashDigest',to_jsonb(pg_temp.date_digest()));
+select extensions.throws_ok('select pg_temp.dp(2,3)','23P01',null,'new Wednesday line cannot collide with carried exception across versions');
+select extensions.is(to_jsonb(pg_temp.date_digest()),(select v from dates33 where k='clashDigest'),'clashing preview rolls back all rows and context');
+select pg_temp.ds(2,pg_temp.later33(),4);
+insert into dates33 values('laterReview',pg_temp.dp(3,4));
+insert into public.plannix_lesson_resources(occurrence_id,timeline_id,organisation_id,url,label) select id,timeline_id,organisation_id,'https://example.test/after-preview','New resource' from public.plannix_lesson_occurrences where timeline_id=pg_temp.t() and base_date='2026-12-10';
+insert into dates33 values('staleDigest',to_jsonb(pg_temp.date_digest()));
+select extensions.throws_ok('select pg_temp.dc(4,4)','40001','P33_PLANS_CHANGED','resource added after review invalidates publication');
+select extensions.is(to_jsonb(pg_temp.date_digest()),(select v from dates33 where k='staleDigest'),'stale publication preserves plans, resources, preview and ledger');
+insert into dates33 values('freshLater',pg_temp.dp(3,5));
+create function pg_temp.date_fail_seal() returns trigger language plpgsql as $$begin if new.timeline_id=pg_temp.t() and new.effective_from='2026-12-09' and new.sealed then raise exception 'synthetic date seal failure';end if;return new;end$$;
+create trigger date_injected_failure before update on public.plannix_schedule_versions for each row execute function pg_temp.date_fail_seal();
+insert into dates33 values('sealDigest',to_jsonb(pg_temp.date_digest()));
+select extensions.throws_ok('select pg_temp.dc(5,5)','P0001','synthetic date seal failure','failure after reconciliation rolls back the complete publication');
+select extensions.is(to_jsonb(pg_temp.date_digest()),(select v from dates33 where k='sealDigest'),'failed publication retains planning, occupancy, counters and receipts');
+drop trigger date_injected_failure on public.plannix_schedule_versions;
+insert into dates33 values('carriedReceipt',pg_temp.dc(5,5));
+select extensions.ok(exists(select 1 from moved33 b join public.plannix_lesson_occurrences o on o.id=b.id join public.plannix_lesson_exceptions x on x.occurrence_id=o.id where o.version_id=b.version_id and o.base_date=b.base_date and x.date_override='2026-12-09' and x.target_version_id=(select id from public.plannix_schedule_versions where timeline_id=pg_temp.t() and effective_from='2026-12-09')),'earlier-baseline move retains ID/base bundle and rebinds compatible destination');
+select extensions.ok(exists(select 1 from moved33 b join public.plannix_lesson_plans p on p.occurrence_id=b.id where to_jsonb(p)=b.plan),'carried move preserves planning');
+select extensions.is(private.plannix_p33_week_code(pg_temp.t(),'2026-12-07','2026-12-09',jsonb_set(pg_temp.later33(),'{closures}','[]')),private.plannix_p33_week_code(pg_temp.t(),'2026-12-07','2026-12-09',pg_temp.later33()),'omitting old closures cannot reset historical cycle phase');
+select extensions.throws_ok($$select private.plannix_p33_date_contract(pg_temp.t(),jsonb_set(jsonb_set(pg_temp.later33(),'{effectiveFrom}','"2026-12-16"'),'{anchorMonday}','"2026-09-07"'))$$,'23514','P33_CYCLE_RESET_REQUIRES_REVIEW','ordinary versions cannot reset A/B anchor');
+select extensions.throws_ok($$select private.plannix_p33_date_contract(pg_temp.t(),jsonb_set(pg_temp.later33(),'{effectiveFrom}','"2026-11-25"'))$$,'22023','P33_FUTURE_APPEND_DATE_REQUIRED','later same-day and past changes remain denied');
+create function pg_temp.closed33() returns jsonb language sql as $$select jsonb_set(pg_temp.change_doc(),'{effectiveFrom}','"2026-12-16"')||jsonb_build_object('closures',(pg_temp.change_doc()->'closures')||jsonb_build_array(jsonb_build_object('id',pg_temp.uid(240000),'label','Future INSET','start','2026-12-17','end','2026-12-17','holidayType','school','closureType','closure'),jsonb_build_object('id',pg_temp.uid(240001),'label','Future full week','start','2026-12-21','end','2026-12-25','holidayType','school','closureType','holiday')))$$;
+select pg_temp.ds(3,pg_temp.closed33(),6);select pg_temp.dp(4,6);select pg_temp.dc(6,6);
+select extensions.ok(not exists(select 1 from public.plannix_lesson_occurrences where timeline_id=pg_temp.t() and not superseded and (base_date='2026-12-17' or base_date between '2026-12-21' and '2026-12-25')),'new partial/full closures exclude future lessons');
+select extensions.is((select private.plannix_schedule_week_code(id,'2026-12-28') from public.plannix_schedule_versions where timeline_id=pg_temp.t() and effective_from='2026-12-16'),(select private.plannix_schedule_week_code(id,'2026-12-21') from public.plannix_schedule_versions where timeline_id=pg_temp.t() and effective_from='2026-12-16'),'new full closure pauses A/B without restart');
+select extensions.ok((select private.plannix_schedule_week_code(id,'2026-12-21')<>private.plannix_schedule_week_code(id,'2026-12-14') from public.plannix_schedule_versions where timeline_id=pg_temp.t() and effective_from='2026-12-16'),'partial boundary week advances phase once');
+create temp table crossing33 as select * from public.plannix_lesson_occurrences where timeline_id=pg_temp.t() and base_date='2026-12-28' and not superseded;
+select pg_temp.ds(4,jsonb_set(pg_temp.closed33(),'{effectiveFrom}','"2026-12-30"')||jsonb_build_object('lines',(select jsonb_agg(case when l->>'seriesId'=(select series_id::text from crossing33) then l||jsonb_build_object('day',2,'periodId','33000000-0000-4000-8000-000000000002') else l end) from jsonb_array_elements(pg_temp.closed33()->'lines')l)),7);
+insert into dates33 values('splitBlocked',pg_temp.dp(5,7));
+select extensions.is((select v->>'publishable' from dates33 where k='splitBlocked'),'false','split-week duplicate lineage blocks publication');
+select extensions.ok(exists(select 1 from jsonb_array_elements((select v#>'{reconciliation,items}' from dates33 where k='splitBlocked'))i where i->>'conflict'='split_week_identity'),'blocked preview explains same-week identity conflict');
+select extensions.is((select v#>>'{summary,allocationValidated}' from dates33 where k='splitBlocked'),'false','blocked split does not claim allocation validation');
+insert into dates33 values('blockedDigest',to_jsonb(pg_temp.date_digest()));
+select extensions.throws_ok('select pg_temp.dc(7,7)','23514','P32_RECONCILIATION_REQUIRED','blocked split cannot commit using a known hash');
+select extensions.is(to_jsonb(pg_temp.date_digest()),(select v from dates33 where k='blockedDigest'),'split rejection preserves all affected records');
+select extensions.ok(exists(select 1 from crossing33 b join public.plannix_lesson_occurrences o on o.id=b.id where to_jsonb(o)=to_jsonb(b)),'protected Monday is neither overwritten nor duplicated');
+insert into dates33 values('activation',public.plannix_preview_schedule('21000000-0000-4000-8000-000000000001',pg_temp.t(),pg_temp.uid(246001),'activate',(select revision from public.plannix_schedule_timelines where id=pg_temp.t()),null,jsonb_build_object('cutoverDate','2027-01-04')));
+select extensions.is((select v->>'action' from dates33 where k='activation'),'activate','future go-live can differ from September coverage');
+select extensions.throws_ok($$select public.plannix_commit_schedule('21000000-0000-4000-8000-000000000001',pg_temp.uid(246001),pg_temp.uid(246002),(select v->>'candidateHash' from dates33 where k='activation'))$$,'55000','P2_RELEASE_NOT_READY','real activation fails through the closed gate');
+select extensions.ok(not exists(select 1 from private.plannix_schedule_requests where request_id=pg_temp.uid(246002)) and not exists(select 1 from public.plannix_schedule_selection where timeline_id=pg_temp.t() and active),'failed activation leaves no receipt or active selector');
+select extensions.ok(not has_function_privilege('authenticated','private.plannix_p33_initial_context(uuid)','EXECUTE') and not has_function_privilege('authenticated','private.plannix_p33_date_contract(uuid,jsonb)','EXECUTE'),'app callers cannot forge initial backdating context');
+
+-- A replacement never inherits the removed occurrence's resource-only content.
+create temp table removed33 as select * from public.plannix_lesson_occurrences where timeline_id=pg_temp.t() and base_date='2026-12-31' and not superseded;
+insert into public.plannix_lesson_resources(occurrence_id,timeline_id,organisation_id,url,label) select id,timeline_id,organisation_id,'https://example.test/resource-only','Resource-only removal' from removed33;
+create function pg_temp.replacement33() returns jsonb language sql as $$select jsonb_set(pg_temp.closed33(),'{effectiveFrom}','"2026-12-30"')||jsonb_build_object('lines',(select jsonb_agg(case when l->>'seriesId'=(select series_id::text from removed33) then l||jsonb_build_object('seriesId',pg_temp.uid(249001)) else l end) from jsonb_array_elements(pg_temp.closed33()->'lines')l))$$;
+select pg_temp.ds(5,pg_temp.replacement33(),8);
+insert into dates33 values('needsChoice',pg_temp.dp(6,8));
+select extensions.ok(exists(select 1 from jsonb_array_elements((select v#>'{reconciliation,items}' from dates33 where k='needsChoice'))i where i->>'occurrenceId'=(select id::text from removed33) and (i->>'requiresDecision')::boolean),'removed resource-only lesson requires explicit retention decision');
+select extensions.throws_ok('select pg_temp.dc(8,8)','23514','P32_RECONCILIATION_REQUIRED','missing retention decision cannot publish a replacement');
+insert into dates33 values('choicePreview',pg_temp.dp(6,9,jsonb_build_array(jsonb_build_object('occurrenceId',(select id from removed33),'choice','retain_cancelled'))));
+select pg_temp.dc(9,9);
+select extensions.ok(exists(select 1 from removed33 o join public.plannix_lesson_exceptions x on x.occurrence_id=o.id join public.plannix_lesson_resources r on r.occurrence_id=o.id where x.cancelled and r.label='Resource-only removal' and not r.removed),'cancelled retention preserves old resource association and content');
+select extensions.ok(exists(select 1 from public.plannix_lesson_occurrences o where o.timeline_id=pg_temp.t() and o.series_id=pg_temp.uid(249001) and o.base_date='2026-12-31' and not o.superseded and not exists(select 1 from public.plannix_lesson_plans p where p.occurrence_id=o.id) and not exists(select 1 from public.plannix_lesson_resources r where r.occurrence_id=o.id)),'same-slot replacement starts with blank planning');
+-- Future Wednesday, weekend and today initializations use saved Settings dates.
+create function pg_temp.init_year33(first_day date,n int,wrong boolean default false) returns jsonb language plpgsql as $$declare y uuid:=pg_temp.uid(250000+n);t uuid;d uuid:=pg_temp.uid(251000+n);c uuid:=pg_temp.uid(252000+n);doc jsonb;p jsonb;r jsonb;begin
+ insert into public.plannix_academic_years(id,organisation_id,name,start_date,end_date) values(y,(select organisation_id from public.plannix_academic_years where id='21000000-0000-4000-8000-000000000001'),'Synthetic first dates '||n,first_day,first_day+120);
+ insert into public.plannix_holidays(academic_year_id,name,start_date,end_date,holiday_type) values(y,'Settings INSET',first_day+1,first_day+1,'school');
+ r:=public.plannix_prepare_schedule(y,pg_temp.uid(253000+n));t:=(r->>'timelineId')::uuid;
+ doc:=pg_temp.date_doc()||jsonb_build_object('effectiveFrom',first_day+case when wrong then 1 else 0 end,'anchorMonday',first_day-(extract(isodow from first_day)::int-1),'classes',jsonb_build_array(jsonb_build_object('id',c,'name','New blank class')),'closures',public.plannix_schedule_workspace(y)->'savedCalendar','lines',(select jsonb_agg(l||jsonb_build_object('classId',c,'seriesId',pg_temp.uid(254000+n*100+ord::int))) from jsonb_array_elements(pg_temp.date_doc()->'lines') with ordinality a(l,ord)));
+ perform public.plannix_save_schedule_draft(y,t,d,null,pg_temp.uid(255000+n),doc);
+ p:=public.plannix_preview_schedule(y,t,pg_temp.uid(256000+n),'publish',0,null,jsonb_build_object('draftId',d,'draftRevision',0));
+ r:=public.plannix_commit_schedule(y,pg_temp.uid(256000+n),pg_temp.uid(257000+n),p->>'candidateHash');return r;
+end$$;
+select extensions.throws_ok($$select pg_temp.init_year33('2027-01-06',99,true)$$,'22023','P33_FIRST_START_SETTINGS_REQUIRED','first effective date cannot differ from saved academic-year start');
+select extensions.ok(not exists(select 1 from public.plannix_academic_years where id=pg_temp.uid(250099)),'invalid initial publication rolls back its entire setup fixture');
+insert into dates33 values('futureInitial',pg_temp.init_year33('2027-01-06',1));
+select extensions.is((select min(base_date)::text from public.plannix_lesson_occurrences where timeline_id=(select (v->>'timelineId')::uuid from dates33 where k='futureInitial')),'2027-01-06','future initial timetable also starts midweek');
+select extensions.ok(not exists(select 1 from public.plannix_lesson_occurrences where timeline_id=(select (v->>'timelineId')::uuid from dates33 where k='futureInitial') and base_date='2027-01-07'),'Settings INSET survives first publication of a future year');
+insert into dates33 values('weekendInitial',pg_temp.init_year33('2027-01-09',2));
+select extensions.is((select min(base_date)::text from public.plannix_lesson_occurrences where timeline_id=(select (v->>'timelineId')::uuid from dates33 where k='weekendInitial')),'2027-01-11','weekend start allocates first eligible school date, not before year start');
+insert into dates33 values('todayInitial',pg_temp.init_year33('2026-11-25',3));
+select extensions.is((select min(base_date)::text from public.plannix_lesson_occurrences where timeline_id=(select (v->>'timelineId')::uuid from dates33 where k='todayInitial')),'2026-11-25','only empty initialization may start today');
+select extensions.ok(not private.plannix_p33_cutover_valid((select (v->>'timelineId')::uuid from dates33 where k='futureInitial'),'2026-12-01'),'go-live cannot precede initial schedule coverage');
+select extensions.ok(not exists(select 1 from public.plannix_schedule_selection where active),'all first publications remain unactivated');
+select * from extensions.finish();rollback;

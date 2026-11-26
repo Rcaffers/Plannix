@@ -194,3 +194,9 @@ export function countFullHolidayWeeksBeforeMonday(
   }
   return count;
 }
+
+// Draft fields are retained in scoped local recovery; unapplied AI suggestions
+// are still transient and must be confirmed before navigation in either mode.
+export function academicYearNeedsConfirmation(draftMode, fieldsDirty, suggestionsDirty) {
+  return Boolean(suggestionsDirty || (!draftMode && fieldsDirty));
+}
