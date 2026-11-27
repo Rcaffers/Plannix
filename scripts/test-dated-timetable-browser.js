@@ -42,9 +42,9 @@ try {
   await check(`document.querySelectorAll('.lesson-card').length===3`,'three teaching occurrences in change week');
   await check(`getComputedStyle(document.querySelector('.visually-hidden')).position==='absolute'`,'local preview uses the shipped accessibility styles for status announcements');
   await check(`[...document.querySelectorAll('.lesson-card .session-class')].every(e=>e.getBoundingClientRect().width>=60&&e.getBoundingClientRect().height<70)`,'class names retain readable width beside frozen period/room details');
-  await check(`document.body.innerText.includes('Draft room')&&document.body.innerText.includes('Published room — Wednesday')&&document.body.innerText.includes('Later period 1')`,'per-date frozen assigned rooms and period labels');
+  await check(`document.body.innerText.includes('Draft room')&&document.body.innerText.includes('Published room — Wednesday')&&[...document.querySelectorAll('.lesson-card')].some(e=>e.title.includes('Later period 1'))`,'per-date frozen assigned rooms and period labels');
   await check(`document.body.innerText.includes('INSET day')&&document.body.innerText.includes('Saved school INSET')`,'saved dated INSET closures shown');
-  await check(`!document.body.innerText.includes('Restore repeating timetable')&&!document.body.innerText.includes('Push forward')`,'one-off and push/pull controls deferred');
+  await check(`!document.body.innerText.includes('Restore repeating timetable')`,'legacy repeating-restoration controls stay absent from the dated timetable');
   await send('Page.captureScreenshot').then(r=>writeFile(path.join(out,'desktop-initial.png'),Buffer.from(r.data,'base64')));
   const before=await rawWeek(1);const tue=before.lessons.find(l=>l.date===tuesdayDate);const wed=before.lessons.find(l=>l.date===changeDate);if(!tue||!wed)throw Error('Fixture dates changed');
   // Open Tuesday with an actual keyboard activation, then test focus containment.
@@ -56,6 +56,7 @@ try {
   await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',text:'\r',unmodifiedText:'\r',windowsVirtualKeyCode:13});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
   await wait(`!!document.querySelector('[role="dialog"]')`,'keyboard-opened lesson');
   await check(`document.querySelector('[role="dialog"]').innerText.includes(${JSON.stringify(longDate(tuesdayDate))})&&document.getElementById('dated-lesson-notes').value==='Synthetic earlier Tuesday notes'`,'keyboard opens intended Tuesday dated notes');
+  await check(`document.querySelector('.lesson-modal-meta').textContent.includes('Period 1')&&!document.querySelector('button.lesson-card[data-occurrence-id="${tue.id}"]').innerText.includes('Period 1')`,'period name stays in lesson details while card time has its own line');
   await check(`document.querySelector('[role="dialog"] a[target="_blank"]').getAttribute('rel')==='noopener noreferrer'`,'resource link opens safely');
   await send('Page.captureScreenshot').then(r=>writeFile(path.join(out,'desktop-lesson.png'),Buffer.from(r.data,'base64')));
   await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',modifiers:8,windowsVirtualKeyCode:9});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',modifiers:8,windowsVirtualKeyCode:9});

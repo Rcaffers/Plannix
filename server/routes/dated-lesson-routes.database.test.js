@@ -13,7 +13,7 @@ import { createRequireServerSession } from '../auth/requireServerSession.js';
 import { createSessionRequestSecurity } from '../auth/sessionRequestSecurity.js';
 import { errorHandler } from '../middleware/errorHandler.js';
 const container = process.env.PLANNIX_P2_TEST_CONTAINER;
-test('P3.4 dated content save, rollback and recovery HTTP contracts against isolated database, both authentication paths', { skip: !container }, async t => {
+test('P3.4 dated content and individual actions, rollback and recovery HTTP contracts against isolated database, both authentication paths', { skip: !container }, async t => {
   const inspected = spawnSync('docker', ['inspect', container], { encoding: 'utf8' });
   assert.equal(inspected.status, 0);
   const c = JSON.parse(inspected.stdout)[0];
@@ -24,6 +24,7 @@ test('P3.4 dated content save, rollback and recovery HTTP contracts against isol
   const year = '21000000-0000-4000-8000-000000000002';
   const lit = v => v === null ? 'null' : `'${String(typeof v === 'object' ? JSON.stringify(v) : v).replaceAll("'", "''")}'`;
   const signatures = {
+    plannix_lesson_destination_periods:['target_year:uuid','target_timeline:uuid','target_date:date'],
     plannix_read_lesson_week:['target_year:uuid','target_monday:date','target_timeline:uuid'],
     plannix_preview_lesson_edit:['target_year:uuid','target_timeline:uuid','preview_id:uuid','command:jsonb'],
     plannix_commit_lesson_edit:['target_year:uuid','preview_id:uuid','request_id:uuid','candidate_hash:text'],
@@ -122,6 +123,30 @@ test('P3.4 dated content save, rollback and recovery HTTP contracts against isol
       const resourcesOnly=async resources=>{const current=(await readLessons()).lessons[0];const r=await request('/api/planner/lessons/preview',{...content,previewId:randomUUID(),command:{action:'content',occurrenceId:current.id,expected:current.expected,expectedTimelineRevision:lessonWeek.revision,expectedSelectionRevision:lessonWeek.selectionRevision,resources}});assert.equal(r.status,200);const p=await r.json();const done=await request('/api/planner/lessons/commit',{academicYearId:year,previewId:p.previewId,requestId:randomUUID(),candidateHash:p.candidateHash});assert.equal(done.status,200);return readLessons();};
       lessonWeek=await resourcesOnly([{op:'update',id:linkId,expectedRevision:lessonWeek.lessons[0].resources[0].revision,label:'Updated independently'}]);assert.equal(lessonWeek.lessons[0].planRevision,planRevision);assert.equal(lessonWeek.lessons[0].resources[0].id,linkId);assert.equal(lessonWeek.lessons[0].notes,'HTTP dated notes');
       lessonWeek=await resourcesOnly([{op:'remove',id:linkId,expectedRevision:lessonWeek.lessons[0].resources[0].revision}]);assert.equal(lessonWeek.lessons[0].planRevision,planRevision);assert.deepEqual(lessonWeek.lessons[0].resources,[]);
+
+
+      // Slice 2 uses the same preview/commit/status protocol in both auth modes.
+      const plus=(date,days)=>{const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);};
+      const readAt=async date=>{const r=await request(`/api/planner/lessons/week?academicYearId=${year}&weekStartDate=${date}&timelineId=${tid}`);assert.equal(r.status,200);return r.json();};
+      const previewAction=async(w,l,action,fields={})=>request('/api/planner/lessons/preview',{academicYearId:year,timelineId:tid,previewId:randomUUID(),command:{action,occurrenceId:l.id,expected:l.expected,expectedTimelineRevision:w.revision,expectedSelectionRevision:w.selectionRevision,...fields}});
+      const commitAction=async p=>{const r=await request('/api/planner/lessons/commit',{academicYearId:year,previewId:p.previewId,requestId:randomUUID(),candidateHash:p.candidateHash});assert.equal(r.status,200);return r.json();};
+      const transferLink=randomUUID();lessonWeek=await readLessons();r=await previewAction(lessonWeek,lessonWeek.lessons[0],'content',{resources:[{op:'add',id:transferLink,url:'https://example.test/transfer',label:'Transferred link',order:9}]});assert.equal(r.status,200);await commitAction(await r.json());
+      const original=(await readLessons()).lessons[0],nextMonday=plus(monday,7);
+      lessonWeek=await readLessons();r=await previewAction(lessonWeek,lessonWeek.lessons[0],'push');assert.equal(r.status,200);p=await r.json();assert.equal(p.affectedOccurrences.length,2);
+      const bulk={academicYearId:year,previewId:p.previewId,requestId:randomUUID(),candidateHash:p.candidateHash};
+      rollbackCommit=true;r=await request('/api/planner/lessons/commit',bulk);assert.equal(r.status,503);rollbackCommit=false;assert.deepEqual((await readLessons()).lessons[0],original);
+      r=await request('/api/planner/lessons/commit',bulk);assert.equal(r.status,200);let next=(await readAt(nextMonday)).lessons[0];assert.equal(next.notes,original.notes);assert.equal(next.resources[0].url,original.resources[0].url);assert.notEqual(next.resources[0].id,original.resources[0].id);assert.equal(next.date,nextMonday);assert.equal(next.roomId,original.roomId);
+      lessonWeek=await readLessons();assert.equal(lessonWeek.lessons[0].notes,'');r=await previewAction(lessonWeek,lessonWeek.lessons[0],'pull');assert.equal(r.status,200);await commitAction(await r.json());lessonWeek=await readLessons();assert.equal(lessonWeek.lessons[0].notes,original.notes);assert.equal(lessonWeek.lessons[0].resources[0].url,original.resources[0].url);assert.equal((await readAt(nextMonday)).lessons[0].notes,'');
+      const kept=lessonWeek.lessons[0];next=(await readAt(nextMonday)).lessons[0];
+      r=await previewAction(lessonWeek,kept,'move',{date:nextMonday,periodVersionId:next.periodVersionId,periodId:next.periodId});assert.equal(r.status,422);assert.match((await r.json()).message,/occupied/);
+      r=await previewAction(lessonWeek,kept,'swap',{otherId:next.id,otherExpected:next.expected});assert.equal(r.status,200);await commitAction(await r.json());let shifted=(await readAt(nextMonday)).lessons.find(l=>l.id===kept.id);assert.equal(shifted.notes,kept.notes);assert.deepEqual(shifted.resources,kept.resources);assert.equal(shifted.date,nextMonday);
+      const left=(await readLessons()).lessons.find(l=>l.id===next.id);r=await previewAction(await readAt(nextMonday),shifted,'swap',{otherId:left.id,otherExpected:left.expected});assert.equal(r.status,200);await commitAction(await r.json());
+      const targetDate=plus(monday,1);r=await request(`/api/planner/lessons/periods?academicYearId=${year}&timelineId=${tid}&date=${targetDate}`);assert.equal(r.status,200);const periods=await r.json();assert.equal(periods.date,targetDate);assert.equal(periods.periods.length,1);
+      lessonWeek=await readLessons();r=await previewAction(lessonWeek,lessonWeek.lessons.find(l=>l.id===kept.id),'move',{date:targetDate,periodVersionId:periods.versionId,periodId:periods.periods[0].id});assert.equal(r.status,200);p=await r.json();
+      const staleMove={academicYearId:year,previewId:p.previewId,requestId:randomUUID(),candidateHash:p.candidateHash};
+      const live=lessonWeek.lessons.find(l=>l.id===kept.id);r=await previewAction(lessonWeek,live,'content',{plan:{title:live.title,notes:live.notes+' intervening edit'}});assert.equal(r.status,200);await commitAction(await r.json());r=await request('/api/planner/lessons/commit',staleMove);assert.equal(r.status,422);assert.equal((await readLessons()).lessons.find(l=>l.id===kept.id).date,monday);
+      lessonWeek=await readLessons();r=await previewAction(lessonWeek,lessonWeek.lessons.find(l=>l.id===kept.id),'move',{date:targetDate,periodVersionId:periods.versionId,periodId:periods.periods[0].id});assert.equal(r.status,200);await commitAction(await r.json());shifted=(await readLessons()).lessons.find(l=>l.id===kept.id);assert.equal(shifted.date,targetDate);assert.equal(shifted.notes,kept.notes+' intervening edit');assert.deepEqual(shifted.resources,kept.resources);
+      r=await previewAction(await readLessons(),shifted,'cancel');assert.equal(r.status,200);p=await r.json();const cancelRequest={academicYearId:year,previewId:p.previewId,requestId:randomUUID(),candidateHash:p.candidateHash};const beforeCancel=writeCalls;dropReply=true;r=await request('/api/planner/lessons/commit',cancelRequest);assert.equal(r.status,503);dropReply=false;r=await request(`/api/planner/requests/${cancelRequest.requestId}?academicYearId=${year}`);assert.equal((await r.json()).state,'committed');assert.equal(writeCalls,beforeCancel+1);const cancelled=(await readLessons()).lessons.find(l=>l.id===kept.id);assert.equal(cancelled.cancelled,true);assert.deepEqual(cancelled.resources,shifted.resources);assert.equal(cancelled.notes,shifted.notes);
 
       r=await request('/api/planner/lessons/week?academicYearId=21000000-0000-4000-8000-000000000001&weekStartDate='+monday+'&timelineId='+tid);assert.equal(r.status,403);
       // Reconcile real synthetic planning and URL data through the shipped route.

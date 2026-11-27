@@ -1,3 +1,4 @@
+import DatedLessonActions,{DatedPlanningArrows} from './DatedLessonActions';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import ProjectGrid from './ProjectGrid';
 import ProjectCard from './ProjectCard';
@@ -66,22 +67,25 @@ function DatedGrid({week,editor,loading,editable,changeWeek,reload,weekendEvents
   reload();
  };
  const lesson=week.lessons.find(l=>l.id===opened?.id);
+ useEffect(()=>{if(opened&&!lesson)close();},[opened?.id,lesson]);
  useLayoutEffect(()=>{
   const target=focusAfterRefresh.current;
   if(!target||loading||target.previousWeek===week)return;
-  focusAfterRefresh.current=null;
-  if(!openedRef.current)(lessonButton(target.id)||root.current)?.focus();
+  let stopped=false,frames=0;
+  const focus=()=>{if(stopped||openedRef.current)return;const button=lessonButton(target.id);if(button||frames++>=10){focusAfterRefresh.current=null;(button||root.current)?.focus();}else requestAnimationFrame(focus);};
+  requestAnimationFrame(focus);return()=>{stopped=true;};
  },[week,loading]);
  const layout={...createDefaultLayoutDraft(),cycle:'one-week',periodsPerDay:Math.max(1,projection.periods.length)};
  const token=week.timelineId;const context={userId:null,scope:null,periods:projection.periods,recurring:[],recurringReady:true,recurringScopeKey:token,loadedRecurringScopeKey:token,dated:{weekStartDate:week.weekStartDate,sessions:projection.sessions,roomAssignmentsLoaded:true},draftRooms:{rooms:[],loaded:true,loading:false,error:'',reload(){}},isLoading:loading,isSaving:false,error:'',revision:week.revision,unsaved:false};
  useEffect(()=>{close();focusAfterRefresh.current=null;},[week.weekStartDate]);
- 
+
  return <section ref={root} tabIndex={-1} aria-label="Dated timetable" aria-busy={loading}>
  {loading&&<p role="status">Loading timetable…</p>}
  <AcademicYearContextValue value={{selectedAcademicYearId:week.academicYearId,academicYear:{id:week.academicYearId,startDate:week.horizonStart,endDate:week.horizonEnd,holidays:[]},isLoading:false}}><TimetableLayoutContextValue value={{layout,dayLabels:['Mon','Tue','Wed','Thu','Fri'],rowSegments:projection.rowSegments,isLoading:false,isSaving:false,error:''}}><ClassContextValue value={{authoritativeEntries:projection.entries,roomScope:null,isLoading:false,error:''}}><TimetableSessionContextValue value={context}>
  <div className="projects-grid"><ProjectCard project={timetableProject} enableEditing={false} showAssignedRooms weekendEventsUserId={weekendEventsUserId} weekMode="date" previewDays={week.days} datedLessonView={{initialWeek:week.weekStartDate,today:week.today,weekLabel:week.cadence===2?(week.weekCode===0?'Week A':'Week B'):null,onWeekChange:changeWeek,onOpen:open}}/></div>
  </TimetableSessionContextValue></ClassContextValue></TimetableLayoutContextValue></AcademicYearContextValue>
  {week.lessons.some(l=>l.cancelled)&&<section className="container"><h2>Cancelled lessons</h2>{week.lessons.filter(l=>l.cancelled).map(l=><p key={l.id}><button data-occurrence-id={l.id} className="settings-save" onClick={()=>open(l.id)}>{l.className} · {l.date} · {l.periodLabel} — Cancelled</button></p>)}</section>}
+ {!opened&&s.busy&&<p className="container" role="status">{s.progress||'Saving lesson…'}</p>}
  {!opened&&s.message&&<p className="container" role="status">{s.message}</p>}
  {Object.keys(s.drafts).length>0&&<p className="container" role="status">Unsaved lesson edits are kept in this browser tab. Reopen the lesson to continue.</p>}
  {s.pending&&!opened&&<div className="container"><p role="alert">We couldn’t confirm whether your lesson was saved.</p><button className="settings-save" disabled={s.busy} onClick={async()=>{const id=editor.getSnapshot().pending?.occurrenceId;if(await editor.status())confirmed(id,null);}}>Check saving status</button>{s.error&&<p role="alert">{s.error}</p>}</div>}
@@ -91,7 +95,7 @@ function DatedGrid({week,editor,loading,editable,changeWeek,reload,weekendEvents
 function LessonDetails({week,lesson,editor,editable,reload,onClose,onConfirmed,returnFocus}) {
  const s=useSyncExternalStore(editor.subscribe,editor.getSnapshot);const draft=editor.draft(lesson);const ref=useRef(null);const [review,setReview]=useState(false);
  const locked=!editable||s.busy||!!s.pending;
- useEffect(()=>{const previous=returnFocus||document.activeElement;const dialog=ref.current;dialog.querySelector('input,button')?.focus();const keys=e=>{if(e.key==='Escape'){e.preventDefault();onClose();}if(e.key==='Tab'){const all=[...dialog.querySelectorAll('button,input,textarea,a[href]')].filter(e=>!e.disabled);const first=all[0],last=all.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};dialog.addEventListener('keydown',keys);return()=>{dialog.removeEventListener('keydown',keys);if(previous?.isConnected)previous.focus();};},[]);
+ useEffect(()=>{const previous=returnFocus||document.activeElement;const dialog=ref.current;dialog.querySelector('input,button')?.focus();const keys=e=>{if(e.key==='Escape'){e.preventDefault();onClose();}if(e.key==='Tab'){const all=[...dialog.querySelectorAll('button,input,textarea,select,summary,a[href]')].filter(e=>!e.matches(':disabled')&&e.getClientRects().length);const first=all[0],last=all.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};dialog.addEventListener('keydown',keys);return()=>{dialog.removeEventListener('keydown',keys);if(previous?.isConnected)previous.focus();};},[]);
  const edit=value=>editor.edit(lesson,{...draft,...value});
  const resource=(id,patch)=>edit({resources:draft.resources.map(r=>r.id===id?{...r,...patch}:r)});
  const save=async e=>{e.preventDefault();if(await editor.save(week,lesson))onConfirmed(lesson.id);};
@@ -101,13 +105,15 @@ function LessonDetails({week,lesson,editor,editable,reload,onClose,onConfirmed,r
  <form className="lesson-modal-form" onSubmit={save}>
  <label htmlFor="dated-lesson-name">Lesson title</label><input id="dated-lesson-name" maxLength={200} value={draft.title} disabled={locked} onChange={e=>edit({title:e.target.value})}/>
  <label htmlFor="dated-lesson-notes">Notes</label><textarea id="dated-lesson-notes" rows={6} maxLength={5000} value={draft.notes} disabled={locked} onChange={e=>edit({notes:e.target.value})}/>
+ {editable&&<DatedPlanningArrows {...{week,lesson,editor}} state={s}/>}
  <h3>Resource links</h3>{draft.resources.map((r,i)=><fieldset key={r.id} disabled={locked}><legend>Resource link {i+1}</legend><label htmlFor={'link-label-'+r.id}>Label</label><input id={'link-label-'+r.id} maxLength={200} value={r.label} onChange={e=>resource(r.id,{label:e.target.value})}/><label htmlFor={'link-url-'+r.id}>URL</label><input id={'link-url-'+r.id} type="url" maxLength={4096} value={r.url} onChange={e=>resource(r.id,{url:e.target.value})}/><a href={/^https?:\/\/[^\s]+$/i.test(r.url)?r.url:undefined} target="_blank" rel="noopener noreferrer">Open resource link {i+1}</a>{editable&&<button type="button" className="lesson-modal-secondary" onClick={()=>edit({resources:draft.resources.filter(x=>x.id!==r.id)})}>Remove resource link {i+1}</button>}</fieldset>)}
  {editable&&<button type="button" className="lesson-modal-secondary" disabled={locked||draft.resources.length>=50} onClick={()=>edit({resources:[...draft.resources,{id:crypto.randomUUID(),url:'',label:'',order:Math.max(-1,...draft.resources.map(r=>r.order??-1))+1}]})}>Add resource link</button>}
- {s.error&&<p role="alert">{s.error}</p>}<p role="status">{s.busy?'Saving lesson…':s.message}</p>
+ {s.error&&<p role="alert">{s.error}</p>}<p role="status">{s.busy?(s.progress||'Saving lesson…'):s.message}</p>
  {s.storageError&&<div><p role="alert">Keep this page open while restoring local browser storage. Your current edits remain visible.</p><button type="button" onClick={()=>editor.restoreStorage()}>Retry local recovery</button></div>}
  {s.pending?<button type="button" className="lesson-modal-save" disabled={s.busy} onClick={async()=>{const id=editor.getSnapshot().pending?.occurrenceId;if(await editor.status())onConfirmed(id);}}>Check saving status</button>:editable&&<button type="submit" className="lesson-modal-save" disabled={locked||s.storageError}>Save lesson</button>}
  {!s.pending&&editable&&s.error&&!s.storageError&&<button type="button" className="lesson-modal-secondary" onClick={()=>{setReview(true);reload();}}>Review current saved lesson</button>}
  {review&&<section><h3>Current saved lesson</h3><p>{lesson.title}</p><p>{lesson.notes}</p><ul>{lesson.resources.map(r=><li key={r.id}>{r.label}: {r.url}</li>)}</ul><button type="button" onClick={()=>{editor.reviewCurrent(lesson);setReview(false);}}>Keep my edits after reviewing</button></section>}
+ {editable&&<DatedLessonActions {...{week,lesson,editor,onConfirmed}} state={s}/>}
  <button type="button" className="lesson-modal-secondary" onClick={onClose}>Close</button>
  </form></div></div>;
 }

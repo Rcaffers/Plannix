@@ -153,6 +153,10 @@ function getCompactBootstrapDayIndex({ weekStartDate, dayCount, weekMode }) {
   return 0;
 }
 
+function DatedLessonHeading({className,roomName}) {
+  return <span className="dated-lesson-heading"><span className="dated-heading-content"><span className="session-class" title={className}>{className}</span><span className="dated-room-label" title={roomName||undefined}>{roomName||''}</span></span></span>;
+}
+
 export default function ProjectCard({
   project,
   enableEditing = true,
@@ -1050,7 +1054,7 @@ export default function ProjectCard({
 
   return (
     <article
-      className={`project-card${enableEditing && isEditingClasses ? ' project-card--editing' : ''}${
+      className={`project-card${datedLessonView ? ' project-card--dated' : ''}${enableEditing && isEditingClasses ? ' project-card--editing' : ''}${
         isSingleDayTimetable ? ' project-card--compact-day' : ''
       }`}
     >
@@ -1279,9 +1283,9 @@ export default function ProjectCard({
                       const baseAriaLabel =
                         lessonAriaLabel(session ? { ...session, class: sessionClassName } : session) ??
                         `Assign class for ${day} at ${seg.rangeLabel}`;
-                      const ariaLabel = (assignedRoomText ? `${baseAriaLabel}; ${assignedRoomText}` : baseAriaLabel) + (datedLessonView && session ? `; ${session.date}; ${session.periodLabel}; ${session.resources?.length || 0} resource links` : '');
+                      const ariaLabel = (assignedRoomText ? `${baseAriaLabel}; ${assignedRoomText}` : baseAriaLabel) + (datedLessonView && session ? `; ${session.date}; ${session.periodLabel}` : '');
 
-                      const classHeading = datedLessonView ? <span className="session-class">{sessionClassName}</span> : roomDisplay || previewDays ? (
+                      const classHeading = datedLessonView ? <DatedLessonHeading className={sessionClassName} roomName={session?.roomName}/> : roomDisplay || previewDays ? (
                         <span className="session-heading">
                           <span className="session-class">{sessionClassName}</span>
                           {previewDays && session ? <span className="session-room session-room--dated"><span>{session.periodLabel}</span>{assignedRoomText&&<span aria-label={assignedRoomText}>{assignedRoomText.replace(/^Room: /, '')}</span>}</span> : assignedRoomText && (
@@ -1292,13 +1296,7 @@ export default function ProjectCard({
                         </span>
                       ) : <span className="session-class">{sessionClassName}</span>;
 
-                      const datedTimeDetails = datedLessonView && session ? <span className="session-meta--dated">
-                        <span className="session-time-range">{seg.rangeLabel}</span>
-                        <span className="session-extra-details"><span className="session-meta-period" title={session.periodLabel}>{session.periodLabel}</span>
-                        <span className="session-meta-room" title={assignedRoomText || 'No room'}>{session.roomName || 'No room'}</span>
-                        {session.resources?.length>0&&<span className="session-resource-count" title={session.resources.length+' resource '+(session.resources.length===1?'link':'links')} aria-label={session.resources.length+' resource '+(session.resources.length===1?'link':'links')}>↗{session.resources.length}</span>}
-                        </span>
-                      </span> : null;
+                      const datedTimeDetails = datedLessonView && session ? <span className="session-time-range">{seg.rangeLabel}</span> : null;
 
                       return (
                         <div key={seg.rowIndex} className={`slot${placementStyle}`} {...placementEvents}>
@@ -1317,7 +1315,7 @@ export default function ProjectCard({
                             <button
                               type="button"
                               data-occurrence-id={datedLessonView ? session?.id : undefined}
-                              className={`lesson-card${session ? '' : ' lesson-card--empty'}`}
+                              className={`lesson-card${datedLessonView ? ' lesson-card--dated' : ''}${session ? '' : ' lesson-card--empty'}`}
                               draggable={Boolean(placementEnabled && placementSafe && session && placementSlot.periodId)}
                               onDragStart={placementEnabled ? (event) => placement.dragSession(event, placementSlot) : undefined}
                               onDragEnd={placementEnabled ? placement.endDrag : undefined}
