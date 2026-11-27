@@ -1093,3 +1093,19 @@
 .session-heading .session-class { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .session-room { display: block; flex: 0 1 50%; min-width: 0; max-width: 50%; margin-left: auto; text-align: right; overflow-wrap: anywhere; white-space: normal; font-size: .66rem; line-height: 1.35; font-weight: 700; color: #315b53; }
 .timetable-room-status { margin: 12px 0; }
+
+/* Dated resource editor shares the existing lesson dialog and sizing. */
+.lesson-modal-form fieldset { min-width: 0; display: grid; gap: 8px; border: 1px solid rgba(63, 127, 120, .26); border-radius: 8px; }
+.lesson-modal-form fieldset a { overflow-wrap: anywhere; }
+.lesson-modal-form textarea { box-sizing: border-box; }
+
+.session-room--dated { display: grid; gap: 2px; }
+
+/* Dated metadata occupies the existing time line, never extra card rows. */
+.session-meta--dated { display: block; position: relative; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; }
+.session-extra-details { position: absolute; inset: 0 0 0 calc(14ch + 4px); display: flex; align-items: baseline; gap: 4px; min-width: 0; overflow: hidden; }
+.session-meta--dated .session-time-range { flex: 0 0 auto; }
+.session-meta-period, .session-meta-room { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .66rem; color: #315b53; }
+.session-meta-period { flex: 1 1 35%; }
+.session-meta-room { flex: 1 1 65%; text-align: right; }
+.session-resource-count { flex: 0 0 auto; font-size: .6rem; color: #315b53; }

@@ -1,0 +1,113 @@
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
+import ProjectGrid from './ProjectGrid';
+import ProjectCard from './ProjectCard';
+import {timetableProject} from '../utils/projectsData';
+import {createDefaultLayoutDraft} from '../utils/timetableLayoutPersistence';
+import {TimetableLayoutContextValue} from '../context/TimetableLayoutContext';
+import {ClassContextValue} from '../context/ClassContext';
+import {TimetableSessionContextValue} from '../context/TimetableSessionContext';
+import {AcademicYearContextValue,useAcademicYear} from '../context/AcademicYearContext';
+import {plannerApi} from '../utils/plannerApi';
+import {mondayOf,ukToday,validateLessonWeek,projectDatedWeek} from '../utils/datedTimetable';
+import {getDatedLessonEditor} from '../utils/datedLessonEditor';
+// A stable accessor lets recovery resume if browser storage becomes available
+// without changing the scope's in-memory model or losing its pending request.
+const browserLessonStorage={
+ getItem:k=>window.sessionStorage.getItem(k),setItem:(k,v)=>window.sessionStorage.setItem(k,v),
+};
+const localStorageForLessons=()=>browserLessonStorage;
+export default function DatedTimetable({userId,organisationId,api=plannerApi,previewTimeline=null,initialWeek=null}) {
+ const year=useAcademicYear();const academicYearId=year.selectedAcademicYearId;
+ const today=ukToday();const chosen=initialWeek||mondayOf(year.academicYear?.startDate&&today<year.academicYear.startDate?year.academicYear.startDate:year.academicYear?.endDate&&today>year.academicYear.endDate?year.academicYear.endDate:today);
+ // Changing account/year destroys visible state synchronously, while recovery
+ // stays under its original verified account/org/year/timeline/occurrence scope.
+ return <DatedTimetableScope key={JSON.stringify([userId,organisationId,academicYearId,previewTimeline])} {...{userId,organisationId,academicYearId,api,previewTimeline,initialWeek:chosen}}/>;
+}
+function DatedTimetableScope({userId,organisationId,academicYearId,api,previewTimeline,initialWeek}) {
+ const [weekStart,setWeekStart]=useState(initialWeek||mondayOf(ukToday()));
+ const [week,setWeek]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[retry,setRetry]=useState(0),[editable,setEditable]=useState(false),[editingError,setEditingError]=useState('');
+ const scope=useMemo(()=>({userId,organisationId,academicYearId}),[userId,organisationId,academicYearId]);
+ useEffect(()=>{let current=true;if(!userId||!academicYearId){setLoading(false);return;}
+  setLoading(true);setError('');setEditingError('');
+  (async()=>{
+   const raw=await api(scope,'/api/planner/lessons/week?'+new URLSearchParams({academicYearId,weekStartDate:weekStart,...(previewTimeline?{timelineId:previewTimeline}:{})}));
+   const doc=validateLessonWeek(raw,{...scope,previewTimeline:!!previewTimeline},weekStart);
+   if(doc.organisationId&&doc.organisationId!==organisationId)throw Error('The timetable scope changed. Reload before continuing.');
+   let authorized=false;let editFailure='';
+   if(doc.state==='ready'){try{await api(scope,'/api/planner/workspace?'+new URLSearchParams({academicYearId}));authorized=true;}catch(e){if(e.status!==403)editFailure='Lesson editing is unavailable. Reload to check access again. Your timetable is still available.';}}
+   if(current){setWeek(doc);setEditable(authorized);setEditingError(editFailure);}
+  })().catch(e=>{if(current)setError(e.message||'Could not load the dated timetable.');}).finally(()=>{if(current)setLoading(false);});
+  return()=>{current=false;};
+ },[scope,api,previewTimeline,weekStart,retry,userId,academicYearId,organisationId]);
+ const changeWeek=useCallback(value=>setWeekStart(value),[]);
+ const reload=useCallback(()=>setRetry(v=>v+1),[]);
+ const editor=useMemo(()=>week?.timelineId?getDatedLessonEditor({scope:{...scope,timelineId:week.timelineId,previewTimeline:!!previewTimeline},api,storage:localStorageForLessons()}):null,[scope,week?.timelineId,api,previewTimeline]);
+ if(!academicYearId)return <p role="status">Select an academic year to see your timetable.</p>;
+ if(error)return <section className="settings-page container"><p role="alert">{error}</p><p>Your lesson edits are kept in local recovery. Reload the timetable before continuing.</p><button className="settings-save" onClick={reload}>Reload timetable</button></section>;
+ if(!week)return <p role="status">Loading timetable…</p>;
+ if(['not_activated','scheduled'].includes(week.state))return <ProjectGrid projectCardProps={{enableEditing:false,showAssignedRooms:true,weekMode:'date',weekendEventsUserId:userId,onDisplayedWeekChange:changeWeek}}/>;
+ return <>{editingError&&<div className="container"><p role="alert">{editingError}</p><button className="settings-save" onClick={reload}>Reload editing access</button></div>}<DatedGrid {...{week,editor,loading,editable,changeWeek,reload}} weekendEventsUserId={previewTimeline?null:userId}/></>;
+}
+function DatedGrid({week,editor,loading,editable,changeWeek,reload,weekendEventsUserId}) {
+ const projection=useMemo(()=>projectDatedWeek(week),[week]);const [opened,setOpened]=useState(null);
+ const root=useRef(null),opening=useRef(0),openedRef=useRef(null),focusAfterRefresh=useRef(null);
+ const s=useSyncExternalStore(editor.subscribe,editor.getSnapshot);
+ const lessonButton=id=>[...(root.current?.querySelectorAll('button[data-occurrence-id]')||[])].find(button=>button.dataset.occurrenceId===id);
+ const close=()=>{openedRef.current=null;setOpened(null);};
+ const open=id=>{focusAfterRefresh.current=null;const next={id,ticket:++opening.current,button:lessonButton(id)};openedRef.current=next;setOpened(next);};
+ const confirmed=(id,ticket)=>{
+  const current=openedRef.current;
+  // A completion from a closed editor cannot dismiss a newer editor or steal
+  // its focus. The shared model still confirms that original request only.
+  if((current?.ticket===ticket&&current.id===id) || (!current&&ticket===null)){
+   focusAfterRefresh.current={id,previousWeek:week};
+   if(current)close();
+  }
+  reload();
+ };
+ const lesson=week.lessons.find(l=>l.id===opened?.id);
+ useLayoutEffect(()=>{
+  const target=focusAfterRefresh.current;
+  if(!target||loading||target.previousWeek===week)return;
+  focusAfterRefresh.current=null;
+  if(!openedRef.current)(lessonButton(target.id)||root.current)?.focus();
+ },[week,loading]);
+ const layout={...createDefaultLayoutDraft(),cycle:'one-week',periodsPerDay:Math.max(1,projection.periods.length)};
+ const token=week.timelineId;const context={userId:null,scope:null,periods:projection.periods,recurring:[],recurringReady:true,recurringScopeKey:token,loadedRecurringScopeKey:token,dated:{weekStartDate:week.weekStartDate,sessions:projection.sessions,roomAssignmentsLoaded:true},draftRooms:{rooms:[],loaded:true,loading:false,error:'',reload(){}},isLoading:loading,isSaving:false,error:'',revision:week.revision,unsaved:false};
+ useEffect(()=>{close();focusAfterRefresh.current=null;},[week.weekStartDate]);
+ 
+ return <section ref={root} tabIndex={-1} aria-label="Dated timetable" aria-busy={loading}>
+ {loading&&<p role="status">Loading timetable…</p>}
+ <AcademicYearContextValue value={{selectedAcademicYearId:week.academicYearId,academicYear:{id:week.academicYearId,startDate:week.horizonStart,endDate:week.horizonEnd,holidays:[]},isLoading:false}}><TimetableLayoutContextValue value={{layout,dayLabels:['Mon','Tue','Wed','Thu','Fri'],rowSegments:projection.rowSegments,isLoading:false,isSaving:false,error:''}}><ClassContextValue value={{authoritativeEntries:projection.entries,roomScope:null,isLoading:false,error:''}}><TimetableSessionContextValue value={context}>
+ <div className="projects-grid"><ProjectCard project={timetableProject} enableEditing={false} showAssignedRooms weekendEventsUserId={weekendEventsUserId} weekMode="date" previewDays={week.days} datedLessonView={{initialWeek:week.weekStartDate,today:week.today,weekLabel:week.cadence===2?(week.weekCode===0?'Week A':'Week B'):null,onWeekChange:changeWeek,onOpen:open}}/></div>
+ </TimetableSessionContextValue></ClassContextValue></TimetableLayoutContextValue></AcademicYearContextValue>
+ {week.lessons.some(l=>l.cancelled)&&<section className="container"><h2>Cancelled lessons</h2>{week.lessons.filter(l=>l.cancelled).map(l=><p key={l.id}><button data-occurrence-id={l.id} className="settings-save" onClick={()=>open(l.id)}>{l.className} · {l.date} · {l.periodLabel} — Cancelled</button></p>)}</section>}
+ {!opened&&s.message&&<p className="container" role="status">{s.message}</p>}
+ {Object.keys(s.drafts).length>0&&<p className="container" role="status">Unsaved lesson edits are kept in this browser tab. Reopen the lesson to continue.</p>}
+ {s.pending&&!opened&&<div className="container"><p role="alert">We couldn’t confirm whether your lesson was saved.</p><button className="settings-save" disabled={s.busy} onClick={async()=>{const id=editor.getSnapshot().pending?.occurrenceId;if(await editor.status())confirmed(id,null);}}>Check saving status</button>{s.error&&<p role="alert">{s.error}</p>}</div>}
+ {lesson&&<LessonDetails key={opened.ticket} {...{week,lesson,editor,editable,reload}} returnFocus={opened.button} onConfirmed={id=>confirmed(id,opened.ticket)} onClose={close}/>}
+ </section>;
+}
+function LessonDetails({week,lesson,editor,editable,reload,onClose,onConfirmed,returnFocus}) {
+ const s=useSyncExternalStore(editor.subscribe,editor.getSnapshot);const draft=editor.draft(lesson);const ref=useRef(null);const [review,setReview]=useState(false);
+ const locked=!editable||s.busy||!!s.pending;
+ useEffect(()=>{const previous=returnFocus||document.activeElement;const dialog=ref.current;dialog.querySelector('input,button')?.focus();const keys=e=>{if(e.key==='Escape'){e.preventDefault();onClose();}if(e.key==='Tab'){const all=[...dialog.querySelectorAll('button,input,textarea,a[href]')].filter(e=>!e.disabled);const first=all[0],last=all.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};dialog.addEventListener('keydown',keys);return()=>{dialog.removeEventListener('keydown',keys);if(previous?.isConnected)previous.focus();};},[]);
+ const edit=value=>editor.edit(lesson,{...draft,...value});
+ const resource=(id,patch)=>edit({resources:draft.resources.map(r=>r.id===id?{...r,...patch}:r)});
+ const save=async e=>{e.preventDefault();if(await editor.save(week,lesson))onConfirmed(lesson.id);};
+ return <div className="lesson-modal-backdrop"><div ref={ref} className="lesson-modal" role="dialog" aria-modal="true" aria-labelledby="dated-lesson-title">
+ <button type="button" className="lesson-modal-close" aria-label="Close" onClick={onClose}>×</button><p className="lesson-modal-kicker">Lesson details</p><h2 id="dated-lesson-title">{editable?'Edit lesson':'Lesson details'}</h2>
+ <p className="lesson-modal-context"><span className="lesson-modal-class">{lesson.className}</span><span className="lesson-modal-meta">{new Date(lesson.date+'T12:00:00Z').toLocaleDateString('en-GB',{timeZone:'Europe/London',weekday:'long',day:'numeric',month:'long',year:'numeric'})} · {lesson.periodLabel} · {lesson.startTime.slice(0,5)} – {lesson.endTime.slice(0,5)}</span><span className="lesson-modal-teacher">{lesson.roomName||'No room'}{lesson.cancelled?' · Cancelled':''}</span></p>
+ <form className="lesson-modal-form" onSubmit={save}>
+ <label htmlFor="dated-lesson-name">Lesson title</label><input id="dated-lesson-name" maxLength={200} value={draft.title} disabled={locked} onChange={e=>edit({title:e.target.value})}/>
+ <label htmlFor="dated-lesson-notes">Notes</label><textarea id="dated-lesson-notes" rows={6} maxLength={5000} value={draft.notes} disabled={locked} onChange={e=>edit({notes:e.target.value})}/>
+ <h3>Resource links</h3>{draft.resources.map((r,i)=><fieldset key={r.id} disabled={locked}><legend>Resource link {i+1}</legend><label htmlFor={'link-label-'+r.id}>Label</label><input id={'link-label-'+r.id} maxLength={200} value={r.label} onChange={e=>resource(r.id,{label:e.target.value})}/><label htmlFor={'link-url-'+r.id}>URL</label><input id={'link-url-'+r.id} type="url" maxLength={4096} value={r.url} onChange={e=>resource(r.id,{url:e.target.value})}/><a href={/^https?:\/\/[^\s]+$/i.test(r.url)?r.url:undefined} target="_blank" rel="noopener noreferrer">Open resource link {i+1}</a>{editable&&<button type="button" className="lesson-modal-secondary" onClick={()=>edit({resources:draft.resources.filter(x=>x.id!==r.id)})}>Remove resource link {i+1}</button>}</fieldset>)}
+ {editable&&<button type="button" className="lesson-modal-secondary" disabled={locked||draft.resources.length>=50} onClick={()=>edit({resources:[...draft.resources,{id:crypto.randomUUID(),url:'',label:'',order:Math.max(-1,...draft.resources.map(r=>r.order??-1))+1}]})}>Add resource link</button>}
+ {s.error&&<p role="alert">{s.error}</p>}<p role="status">{s.busy?'Saving lesson…':s.message}</p>
+ {s.storageError&&<div><p role="alert">Keep this page open while restoring local browser storage. Your current edits remain visible.</p><button type="button" onClick={()=>editor.restoreStorage()}>Retry local recovery</button></div>}
+ {s.pending?<button type="button" className="lesson-modal-save" disabled={s.busy} onClick={async()=>{const id=editor.getSnapshot().pending?.occurrenceId;if(await editor.status())onConfirmed(id);}}>Check saving status</button>:editable&&<button type="submit" className="lesson-modal-save" disabled={locked||s.storageError}>Save lesson</button>}
+ {!s.pending&&editable&&s.error&&!s.storageError&&<button type="button" className="lesson-modal-secondary" onClick={()=>{setReview(true);reload();}}>Review current saved lesson</button>}
+ {review&&<section><h3>Current saved lesson</h3><p>{lesson.title}</p><p>{lesson.notes}</p><ul>{lesson.resources.map(r=><li key={r.id}>{r.label}: {r.url}</li>)}</ul><button type="button" onClick={()=>{editor.reviewCurrent(lesson);setReview(false);}}>Keep my edits after reviewing</button></section>}
+ <button type="button" className="lesson-modal-secondary" onClick={onClose}>Close</button>
+ </form></div></div>;
+}

@@ -1,0 +1,115 @@
+{
+  "base": "504e34f3d2dbf99a8e3119eab5f749785638472b",
+  "command": "python3 scripts/test-timetable-p3-part4-db.py --output /private/tmp/plannix-p34-sizing-reviewed",
+  "exitCode": 0,
+  "exactFinalInputsPassed": true,
+  "executionInputs": 633,
+  "beforeAndAfterSha256": "06e9eb1c5a2d2b6301a761369a630e9ab538a53f1b45fcc9be541f8a4331db3f",
+  "documentationExcluded": true,
+  "sourceInputsUnchanged": true,
+  "cleanupVerified": true,
+  "evidence": "/private/tmp/plannix-p34-sizing-reviewed",
+  "sqlAssertions": 706,
+  "retainedSqlAssertions": 684,
+  "newReaderAssertions": 22,
+  "restoredP33Inventory": {
+    "inventoried": 172,
+    "restored": 171,
+    "replacedObsoleteRule": 1,
+    "excluded": 0,
+    "mapping": "tests/timetable-p3-part3/restored-contract-map.json",
+    "targetSuites": [
+      "tests/timetable-p3-part3/restored-drafts.sql",
+      "tests/timetable-p3-part3/restored-reconciliation.sql",
+      "tests/timetable-p3-part3/restored-workspace.sql"
+    ],
+    "sqlAssertionsExecuted": true
+  },
+  "clientTests": 135,
+  "newDatedClientTests": 23,
+  "renderedDatedChecks": 52,
+  "retainedRenderedChecks": 71,
+  "settingsRoutingChecks": 14,
+  "http": {
+    "dateContractsBothAuthModes": true,
+    "datedContentBothAuthModes": true,
+    "syntheticSessions": true,
+    "realMiddlewareAndSqlRls": true,
+    "actualPostgrest": false
+  },
+  "migrationVerification": {
+    "base": "504e34f3d2dbf99a8e3119eab5f749785638472b",
+    "checkoutHead": "504e34f3d2dbf99a8e3119eab5f749785638472b",
+    "committedMigrationsByteMatched": 53,
+    "hashes": {
+      "20261126120000_add_dated_week_presentation.sql": "fb464f9b8e69bf85f5f5a358383e7ef70bc206b290049eaa2b21f2c562996500"
+    },
+    "comparisonResult": "verified",
+    "changedDistinctExistingSignatures": [
+      "plannix_read_lesson_week(uuid,date,uuid)"
+    ],
+    "existingSignaturesOwnersSecuritySearchPathsAndAclsUnchanged": true,
+    "baseCatalog": "base-permissions.json",
+    "finalCatalog": "final-permissions.json"
+  },
+  "permissions": {
+    "policiesAdded": 0,
+    "policiesChanged": 0,
+    "policiesRemoved": 0,
+    "existingTableGrantsUnchanged": 123,
+    "rolesCompared": 31
+  },
+  "productionAuthModeBundleAuditsPassed": true,
+  "teacherAcceptanceP33": "deferred; pending before release",
+  "p4SignupAndPostgrest": "pending",
+  "releaseGateReady": false,
+  "notificationsEnabled": false,
+  "preview": {
+    "url": "http://127.0.0.1:60134/timetable",
+    "comparisonUrl": "http://127.0.0.1:60134/__local-timetable-comparison",
+    "evidence": "/private/tmp/plannix-p34-sizing-preview",
+    "disposableCleanup": "when this independent preview is stopped",
+    "previousPreviewRetainedForRecovery": "http://127.0.0.1:59674/timetable"
+  },
+  "unstaged": true,
+  "uncommitted": true,
+  "priorEvidence": "/private/tmp/plannix-p34-save-close-reviewed",
+  "sourceReview": {
+    "HomeAndTimetableUseSameDatedReader": true,
+    "legacyRequiresExplicitInactiveStateAndMatchingYearWeek": true,
+    "errorsAndIncompleteReadsBlock": true,
+    "savesUseOccurrenceUuidAndExpectedRevisions": true,
+    "closeOnlyOnConfirmedSuccess": true,
+    "focusReturnsAfterDatedRefresh": true,
+    "lateCompletionPreservesNewEditor": true,
+    "recoveryCleanupFailurePreservesEditsAndOriginalRequest": true
+  },
+  "trackedDiffWhitespacePassed": true,
+  "handoffFileManifest": "/private/tmp/plannix-p34-sizing-reviewed/handoff-files.json",
+  "sizing": {
+    "passed": true,
+    "matchedPairs": 20,
+    "zoom": "100%",
+    "widths": [
+      1365,
+      1024,
+      768,
+      767,
+      390,
+      320
+    ],
+    "tolerancePx": 0.5,
+    "reference": {
+      "commit": "4e47ea5d83b6cf34a9a27c2bb6a36c00803daec8",
+      "hashes": {
+        "src/components/ProjectCard.jsx": "71d447ed84e7ea96fd22d928727877484bd95124aea25b7b795f0e678a2bd6df",
+        "src/components/ProjectCard.css": "7ddd687c7f6e6c5f5fdb9fd39aac98abf47927dc9a67863d7e79815db9a2bc68",
+        "src/components/ProjectGrid.css": "ad46c7f5843d5e22cd2731ec7ebaa5a47634b81b6aec2e21201efab82eccaa83",
+        "src/styles/base.css": "5e2a5fe76e2867997a2f685c1270e5d86f2d135e43ad080a6e5d813b027e3daf",
+        "src/App.css": "e81daf85bbd8fd8c97aa97e683f33b88a8d4b7cf44ee10009b3973e748b74e35"
+      }
+    },
+    "productionAccessed": false
+  },
+  "secretScanPassed": true
+}

@@ -1,0 +1,9 @@
+{
+  "base": "504e34f3d2dbf99a8e3119eab5f749785638472b",
+  "migrations": {
+    "20261126120000_add_dated_week_presentation.sql": "fb464f9b8e69bf85f5f5a358383e7ef70bc206b290049eaa2b21f2c562996500"
+  },
+  "changedExistingSignatures": [
+    "plannix_read_lesson_week(uuid,date,uuid)"
+  ]
+}

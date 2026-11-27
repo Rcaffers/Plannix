@@ -1,0 +1,57 @@
+-- Runner supplies real personal identities/catalog and fixed London today.
+-- Dates: year starts in the past; the version boundary is a future Wednesday.
+update public.plannix_academic_years set start_date='2026-09-02',end_date='2027-07-30' where id='21000000-0000-4000-8000-000000000001';
+insert into p1_state values('timeline',private.plannix_p1_prepare('21000000-0000-4000-8000-000000000001'));
+create function pg_temp.did33() returns uuid language sql as $$select pg_temp.uid(230000)$$;
+create function pg_temp.date_doc() returns jsonb language sql as $$select jsonb_build_object('effectiveFrom','2026-09-02','anchorMonday','2026-08-31','cadence',2,'periods',pg_temp.periods(),'classes',jsonb_build_array(jsonb_build_object('id','41000000-0000-4000-8000-000000000001','name','Old class')),'rooms',jsonb_build_array(jsonb_build_object('id','91000000-0000-4000-8000-000000000001','name','Old room','active',true)),'closures',jsonb_build_array(jsonb_build_object('id',pg_temp.uid(231000),'label','INSET','start','2026-09-03','end','2026-09-03','holidayType','school','closureType','closure'),jsonb_build_object('id',pg_temp.uid(231001),'label','Full closed week','start','2026-09-07','end','2026-09-11','holidayType','school','closureType','holiday')),'lines',(select jsonb_agg(jsonb_build_object('seriesId',pg_temp.uid(232000+w*10+d),'classId','41000000-0000-4000-8000-000000000001','week',w,'day',d,'periodId','33000000-0000-4000-8000-000000000001','roomId','91000000-0000-4000-8000-000000000001')) from generate_series(0,1)w cross join generate_series(0,4)d))$$;
+create function pg_temp.ds(rev bigint,doc jsonb,n int) returns jsonb language sql as $$select public.plannix_save_schedule_draft('21000000-0000-4000-8000-000000000001',pg_temp.t(),pg_temp.did33(),rev,pg_temp.uid(233000+n),doc)$$;
+create function pg_temp.dp(rev bigint,n int,choices jsonb default '[]') returns jsonb language sql as $$select public.plannix_preview_schedule('21000000-0000-4000-8000-000000000001',pg_temp.t(),pg_temp.uid(234000+n),'publish',(select revision from public.plannix_schedule_timelines where id=pg_temp.t()),(select revision from public.plannix_schedule_selection where academic_year_id='21000000-0000-4000-8000-000000000001'),jsonb_build_object('draftId',pg_temp.did33(),'draftRevision',rev,'decisions',choices))$$;
+create function pg_temp.dc(n int,op int) returns jsonb language sql as $$select public.plannix_commit_schedule('21000000-0000-4000-8000-000000000001',pg_temp.uid(234000+n),pg_temp.uid(235000+op),(select payload_hash from private.plannix_schedule_previews where id=pg_temp.uid(234000+n)))$$;
+create temp table dates33(k text primary key,v jsonb);
+select pg_temp.ds(null,pg_temp.date_doc(),1);
+insert into dates33 values('first',pg_temp.dp(0,1));
+select pg_temp.dc(1,1);
+insert into public.plannix_lesson_plans(occurrence_id,timeline_id,organisation_id,title,notes) select id,timeline_id,organisation_id,'Keep title','Keep private notes' from public.plannix_lesson_occurrences where timeline_id=pg_temp.t() and base_date between '2026-11-30' and '2026-12-04';
+insert into public.plannix_lesson_resources(occurrence_id,timeline_id,organisation_id,url,label) select id,timeline_id,organisation_id,'https://example.test/kept','Keep link' from public.plannix_lesson_occurrences where timeline_id=pg_temp.t() and base_date between '2026-11-30' and '2026-12-04';
+create temp table before33 as select o.*,to_jsonb(p) plan,(select jsonb_agg(to_jsonb(r) order by r.id) from public.plannix_lesson_resources r where r.occurrence_id=o.id) resources from public.plannix_lesson_occurrences o left join public.plannix_lesson_plans p on p.occurrence_id=o.id where o.timeline_id=pg_temp.t() and o.base_date between '2026-11-30' and '2026-12-04';
+create function pg_temp.change_doc() returns jsonb language sql as $$select jsonb_set(jsonb_set(jsonb_set(pg_temp.date_doc(),'{effectiveFrom}','"2026-12-02"'),'{classes,0,name}','"New class"'),'{rooms,0,name}','"New room"')$$;
+select pg_temp.ds(0,pg_temp.change_doc(),2);
+insert into dates33 values('wednesday',pg_temp.dp(1,2));
+select pg_temp.dc(2,2);
+-- Invoke the extended DTO as the real authenticated role; private tables remain
+-- inaccessible. Test expected phase against the owner-only allocation oracle.
+create temp table read34(k text primary key,v jsonb);
+grant select on p1_state to authenticated;grant all on read34 to authenticated;
+set local role authenticated;
+insert into read34 values('split',public.plannix_read_lesson_week('21000000-0000-4000-8000-000000000001','2026-11-30',pg_temp.t()));
+select extensions.is((select (v->>'contractVersion')::int from read34 where k='split'),3,'dated reader stays v3');
+select extensions.is((select v#>>'{days,0,versionId}' from read34 where k='split'),(select id::text from public.plannix_schedule_versions where timeline_id=pg_temp.t() and effective_from='2026-09-02'),'Monday uses earlier sealed version');
+select extensions.is((select v#>>'{days,1,versionId}' from read34 where k='split'),(select v#>>'{days,0,versionId}' from read34 where k='split'),'Tuesday keeps earlier schedule');
+select extensions.is((select v#>>'{days,2,versionId}' from read34 where k='split'),(select id::text from public.plannix_schedule_versions where timeline_id=pg_temp.t() and effective_from='2026-12-02'),'Wednesday uses new version inclusively');
+select extensions.ok(exists(select 1 from read34,jsonb_array_elements(v->'lessons') l where k='split' and l->>'date'='2026-11-30' and l->>'className'='Old class' and l->>'roomName'='Old room'),'earlier class and assigned room labels are frozen');
+select extensions.ok(exists(select 1 from read34,jsonb_array_elements(v->'lessons') l where k='split' and l->>'date'='2026-12-02' and l->>'className'='New class' and l->>'roomName'='New room'),'later class and assigned room labels are frozen');
+select extensions.ok((select bool_and(l->>'notes'='Keep private notes' and l#>>'{resources,0,url}'='https://example.test/kept') from read34,jsonb_array_elements(v->'lessons')l where k='split'),'all continuing saved notes and resource values survive read projection');
+select extensions.ok((select bool_and(l->'expected' ?& array['occurrenceRevision','exceptionRevision','contentRevision']) from read34,jsonb_array_elements(v->'lessons')l where k='split'),'every dated lesson has full CAS tokens');
+select extensions.is((select v->>'today' from read34 where k='split'),'2026-11-25','server supplies UK business date');
+insert into read34 values('partial',public.plannix_read_lesson_week('21000000-0000-4000-8000-000000000001','2026-08-31',pg_temp.t()));
+select extensions.is((select v#>>'{days,0,closureLabel}' from read34 where k='partial'),'Outside academic year','midweek first horizon labels earlier dates');
+select extensions.is((select v#>>'{days,3,closureLabel}' from read34 where k='partial'),'INSET','saved INSET appears on its exact date');
+select extensions.ok((select (v#>>'{days,3,closed}')::boolean from read34 where k='partial'),'INSET is closed');
+insert into read34 values('full',public.plannix_read_lesson_week('21000000-0000-4000-8000-000000000001','2026-09-07',pg_temp.t()));
+select extensions.is((select jsonb_array_length(v->'lessons') from read34 where k='full'),0,'full holiday week has no teaching lessons');
+select extensions.ok((select bool_and((d->>'closed')::boolean) from read34,jsonb_array_elements(v->'days')d where k='full'),'all closed week dates labelled closed');
+insert into read34 values('after',public.plannix_read_lesson_week('21000000-0000-4000-8000-000000000001','2026-09-14',pg_temp.t()));
+select extensions.is((select (v->>'weekCode')::int from read34 where k='after'),1,'closed week pauses and partial week advances A/B');
+select extensions.is((select (v->>'cadence')::int from read34 where k='split'),2,'dated timetable exposes two-week cadence');
+select extensions.is((select v->>'state' from public.plannix_read_lesson_week('21000000-0000-4000-8000-000000000001','2026-11-30')v),'not_activated','default read cannot bypass closed activation gate');
+select extensions.throws_ok($$select public.plannix_read_lesson_week('21000000-0000-4000-8000-000000000002','2026-11-30',pg_temp.t())$$,'42501',null,'other-year timeline cannot be supplied as preview');
+reset role;
+select extensions.is((select (v->>'weekCode')::int from read34 where k='split'),(select private.plannix_schedule_week_code(id,'2026-11-30')::int from public.plannix_schedule_versions where timeline_id=pg_temp.t() and effective_from='2026-12-02'),'reader phase equals authoritative allocator across Wednesday');
+select extensions.ok(not (select ready from private.plannix_schedule_release_gate where singleton),'reader never opens release gate');
+select set_config('request.jwt.claim.sub',pg_temp.uid(5)::text,true);set local role authenticated;
+select extensions.throws_ok($$select public.plannix_read_lesson_week('21000000-0000-4000-8000-000000000001','2026-11-30',pg_temp.t())$$,'42501',null,'other account cannot read dated notes or links');
+reset role;
+select set_config('request.jwt.claim.sub',pg_temp.uid(6)::text,true);set local role authenticated;
+select extensions.throws_ok($$select public.plannix_read_lesson_week('21000000-0000-4000-8000-000000000001','2026-11-30',pg_temp.t())$$,'42501',null,'unconfirmed account cannot read dated lessons');
+reset role;
+select * from extensions.finish();rollback;

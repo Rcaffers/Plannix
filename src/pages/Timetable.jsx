@@ -1,10 +1,10 @@
-import ProjectGrid from '../components/ProjectGrid';
+import DatedTimetable from '../components/DatedTimetable';
 
-export default function Timetable({ userId }) {
+export default function Timetable({ userId, organisationId }) {
   return (
     <main>
       <section className="section content-section main-timetable-section" id="work">
-        <ProjectGrid projectCardProps={{ enableEditing: false, showAssignedRooms: true, weekMode: 'date', weekendEventsUserId: userId }} />
+        <DatedTimetable userId={userId} organisationId={organisationId}/>
       </section>
     </main>
   );

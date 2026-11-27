@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createAccountDeletionController } from '../utils/accountDeletion';
 import { useTimetableLayout } from '../context/TimetableLayoutContext';
+import { clearDatedLessonsForOrganisation } from '../utils/datedLessonEditor';
 import { clearPlannerDraftsForOrganisation } from '../utils/plannerWorkspace';
 import { useAcademicYear } from '../context/AcademicYearContext';
 
@@ -35,6 +36,7 @@ export default function DeleteAccountSection({
     clearAuthenticatedUser: () => callbacks.current.clearAuthenticatedUser?.(),
     clearUserCaches: () => {
       try { clearPlannerDraftsForOrganisation(callbacks.current.organisationId, window.sessionStorage); } catch { /* Browser storage may already be unavailable. */ }
+      try { clearDatedLessonsForOrganisation(callbacks.current.organisationId, window.sessionStorage); } catch { clearDatedLessonsForOrganisation(callbacks.current.organisationId); }
       callbacks.current.clearUserLayout();
       callbacks.current.clearUserAcademicYear();
     },

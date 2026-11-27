@@ -4,7 +4,7 @@ import './App.css';
 import Header from './components/Header';
 import Hero from './components/Hero';
 import HomeHighlights from './components/HomeHighlights';
-import ProjectGrid from './components/ProjectGrid';
+import DatedTimetable from './components/DatedTimetable';
 import CTASection from './components/CTASection';
 import Footer from './components/Footer';
 import CookieConsent from './modals/CookieConsent';
@@ -407,7 +407,7 @@ export default function App() {
                   <Hero user={user} />
                   {user ? (
                     <section className="section content-section" id="work">
-                      <ProjectGrid projectCardProps={{ enableEditing: false, weekMode: 'date', weekendEventsUserId: user.id }} />
+                      <DatedTimetable userId={user.id} organisationId={user.organisationId}/>
                     </section>
                   ) : (
                     <HomeHighlights />
@@ -453,7 +453,7 @@ export default function App() {
             <Route path="/classes/input" element={privateRoute(<PersonalDraftSetup user={user}><SetupGuide userId={user?.id} stepId="placements"><Classes /></SetupGuide></PersonalDraftSetup>)} />
             <Route
               path="/timetable"
-              element={privateRoute(<Timetable userId={user?.id} />)}
+              element={privateRoute(<Timetable userId={user?.id} organisationId={user?.organisationId} />)}
             />
           </Routes>
           <Footer user={profilePending ? null : user} profileVerificationPending={profileVerificationPending} />

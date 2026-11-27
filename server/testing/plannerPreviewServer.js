@@ -7,15 +7,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
+import {buildTimetableSizingPreview} from './timetableSizingPreview.js';
 import { registerScheduleRoutes } from '../routes/schedule-routes.js';
+import { registerLessonEditRoutes } from '../routes/lesson-edit-routes.js';
 import { registerScheduleDraftRoutes } from '../routes/schedule-draft-routes.js';
 import { createRequireSupabaseAuth } from '../middleware/requireSupabaseAuth.js';
 import { errorHandler } from '../middleware/errorHandler.js';
 const lit = x => x == null ? 'null' : "'"+String(typeof x === 'object' ? JSON.stringify(x) : x).replaceAll("'","''")+"'";
 const owner=n=>'01000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const year=n=>'21000000-0000-4000-8000-'+String(n===5?2:1).padStart(12,'0');
-const sigs={plannix_schedule_workspace:['target_year:uuid'],plannix_prepare_schedule:['target_year:uuid','request_id:uuid'],plannix_save_schedule_draft:['target_year:uuid','target_timeline:uuid','draft_id:uuid','expected_revision:bigint','request_id:uuid','document:jsonb'],plannix_read_schedule_draft:['target_year:uuid','draft_id:uuid'],plannix_preview_schedule:['target_year:uuid','target_timeline:uuid','preview_id:uuid','action:text','expected_revision:bigint','expected_selection_revision:bigint','candidate:jsonb'],plannix_commit_schedule:['target_year:uuid','preview_id:uuid','request_id:uuid','candidate_hash:text'],plannix_schedule_request_status:['target_year:uuid','request_id:uuid'],plannix_read_schedule_week:['target_year:uuid','target_monday:date','target_timeline:uuid']};
-export async function createPlannerPreviewServer(container) {
+const sigs={plannix_read_lesson_week:['target_year:uuid','target_monday:date','target_timeline:uuid'],plannix_preview_lesson_edit:['target_year:uuid','target_timeline:uuid','preview_id:uuid','command:jsonb'],plannix_commit_lesson_edit:['target_year:uuid','preview_id:uuid','request_id:uuid','candidate_hash:text'],plannix_schedule_workspace:['target_year:uuid'],plannix_prepare_schedule:['target_year:uuid','request_id:uuid'],plannix_save_schedule_draft:['target_year:uuid','target_timeline:uuid','draft_id:uuid','expected_revision:bigint','request_id:uuid','document:jsonb'],plannix_read_schedule_draft:['target_year:uuid','draft_id:uuid'],plannix_preview_schedule:['target_year:uuid','target_timeline:uuid','preview_id:uuid','action:text','expected_revision:bigint','expected_selection_revision:bigint','candidate:jsonb'],plannix_commit_schedule:['target_year:uuid','preview_id:uuid','request_id:uuid','candidate_hash:text'],plannix_schedule_request_status:['target_year:uuid','request_id:uuid'],plannix_read_schedule_week:['target_year:uuid','target_monday:date','target_timeline:uuid']};
+export async function createPlannerPreviewServer(container, {dated = false} = {}) {
   if (!/^plannix-timetable-p1-[a-f0-9]+$/.test(container || '')) throw new Error('Only runner-owned disposable containers are accepted.');
   const checked=spawnSync('docker',['inspect',container],{encoding:'utf8'});if(checked.status!==0)throw new Error('Disposable container unavailable.');
   const c=JSON.parse(checked.stdout)[0];if(c.Config.Labels['plannix.timetable.p1']!=='true'||c.HostConfig.NetworkMode!=='none'||Object.keys(c.HostConfig.PortBindings||{}).length)throw new Error('Database must be isolated and labelled.');
@@ -28,7 +30,7 @@ export async function createPlannerPreviewServer(container) {
   }
   async function query(source){const r=await sql(source);if(r.status!==0)throw new Error(r.stderr);return r.stdout;}
   if(await query("select to_regclass('p1_fixture.clock_offset') is not null;")!=='t')throw new Error('Synthetic fixture database is required.');
-  const calls=[];const scenes={};let delay=0,failPreview=false,dropCommit=false,failActivation=false,scheduled=false,displayState=null;
+  const calls=[];const scenes={};let delay=0,lessonDelay=0,failPreview=false,dropCommit=false,failLesson=false,dropLesson=false,unconfirmedLesson=false,failEditingAccess=false,incompleteRead=false,failActivation=false,scheduled=false,displayState=null;
   const addDays=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
   for(const n of [1,5]){
     const m=await query('select p1_fixture.monday();');
@@ -46,19 +48,30 @@ export async function createPlannerPreviewServer(container) {
     for(const oid of chosen){await query(`insert into public.plannix_lesson_plans(occurrence_id,timeline_id,organisation_id,title,notes) select id,timeline_id,organisation_id,'Synthetic Year 9 plan','Synthetic Tuesday Year 9 notes' from public.plannix_lesson_occurrences where id=${lit(oid)};insert into public.plannix_lesson_resources(occurrence_id,timeline_id,organisation_id,url,label) select id,timeline_id,organisation_id,'https://example.test/year9','Synthetic resource link' from public.plannix_lesson_occurrences where id=${lit(oid)};`);}
     await query(`insert into public.plannix_lesson_plans(occurrence_id,timeline_id,organisation_id,title,notes) select id,timeline_id,organisation_id,'Synthetic continuing plan','Synthetic Wednesday notes' from public.plannix_lesson_occurrences where timeline_id=${lit(tid)} and nominal_week=${lit(addDays(m,14))}::date and base_date=${lit(addDays(m,16))};`);
     await query(`insert into public.plannix_lesson_plans(occurrence_id,timeline_id,organisation_id,title,notes) select id,timeline_id,organisation_id,'Earlier planning kept','Synthetic earlier Tuesday notes' from public.plannix_lesson_occurrences where timeline_id=${lit(tid)} and base_date between ${lit(addDays(m,14))} and ${lit(addDays(m,15))};insert into public.plannix_lesson_resources(occurrence_id,timeline_id,organisation_id,url,label) select id,timeline_id,organisation_id,'https://example.test/earlier','Earlier resource link' from public.plannix_lesson_occurrences where timeline_id=${lit(tid)} and base_date between ${lit(addDays(m,14))} and ${lit(addDays(m,15))};`);
-    const later={...doc,effectiveFrom:addDays(m,16),lines:doc.lines.filter(l=>l.day===2)};await run('plannix_save_schedule_draft',`${lit(year(n))},${lit(tid)},${lit(did)},0,${lit(randomUUID())},${lit(later)}::jsonb`);
+    const later={...doc,effectiveFrom:addDays(m,16),lines:doc.lines.filter(l=>l.day===2),...(dated?{classes:[{id:cls,name:'Year 9 English — new schedule'}],rooms:[{id:room,name:'Published room — Wednesday',active:true}],periods:[{...doc.periods[0],label:'Later period 1',startTime:'10:00',endTime:'11:00'}]}:{})};await run('plannix_save_schedule_draft',`${lit(year(n))},${lit(tid)},${lit(did)},0,${lit(randomUUID())},${lit(later)}::jsonb`);
+    if(dated){
+      const decisions=chosen.map(occurrenceId=>({occurrenceId,choice:'retain_cancelled'}));
+      const review=await run('plannix_preview_schedule',`${lit(year(n))},${lit(tid)},${lit(randomUUID())},'publish',1,${sr},${lit({draftId:did,draftRevision:1,decisions})}::jsonb`);
+      await run('plannix_commit_schedule',`${lit(year(n))},${lit(review.previewId)},${lit(randomUUID())},${lit(review.candidateHash)}`);
+    }
     scenes[n]={userId:owner(n),organisationId:await query(`select organisation_id from public.plannix_academic_years where id=${lit(year(n))};`),academicYearId:year(n),draftId:did,timelineId:tid,occurrenceIds:chosen,date:addDays(m,16)};
   }
   const otherYear=randomUUID();await query(`insert into public.plannix_academic_years(id,organisation_id,name,start_date,end_date) values(${lit(otherYear)},${lit(scenes[1].organisationId)},${lit('New future Wednesday '+otherYear.slice(0,8))},${lit(addDays(await query('select p1_fixture.monday();'),37))},${lit(addDays(await query('select p1_fixture.monday();'),377))});`);
   scenes[1].otherYear=otherYear;
   const pastYear=randomUUID();await query(`insert into public.plannix_academic_years(id,organisation_id,name,start_date,end_date) values(${lit(pastYear)},${lit(scenes[1].organisationId)},${lit('Past Wednesday '+pastYear.slice(0,8))},${lit(addDays(await query('select p1_fixture.monday();'),-61))},current_date+280);insert into public.plannix_holidays(academic_year_id,name,start_date,end_date,holiday_type) values(${lit(pastYear)},'Saved first-year INSET',current_date+6,current_date+6,'school');`);scenes[1].pastYear=pastYear;
   const directory=await mkdtemp(path.join(tmpdir(),'plannix-planner-local-'));
-  await build({configFile:false,envFile:false,envDir:false,plugins:[react(),{name:'local-settings-services',enforce:'pre',resolveId(source,importer){const page=importer?.split('/').at(-1);if((page==='Events.jsx'&&['../utils/eventApi.js','../utils/api.js'].includes(source))||(page==='Notifications.jsx'&&source==='../utils/pushNotifications')||(page==='MorningSummaryPanel.jsx'&&['../utils/morningSummaryApi.js','../utils/eventApi.js','../utils/timetableSessionApi.js'].includes(source)))return path.resolve('server/testing/plannerPreviewServices.js');}}],logLevel:'error',define:{'process.env.NODE_ENV':'"production"','import.meta.env.VITE_API_BASE_URL':'""'},build:{outDir:directory,emptyOutDir:false,lib:{entry:'src/pages/PlannerWorkspace.preview.jsx',formats:['iife'],name:'PlannerPreview',fileName:()=>'preview.js',cssFileName:'preview'}}});
+  await build({configFile:false,envFile:false,envDir:false,plugins:[react(),{name:'local-settings-services',enforce:'pre',resolveId(source,importer){const page=importer?.split('/').at(-1);if((page==='Events.jsx'&&['../utils/eventApi.js','../utils/api.js'].includes(source))||(page==='TimetableEvents.jsx'&&source==='../utils/eventApi.js')||(page==='Notifications.jsx'&&source==='../utils/pushNotifications')||(page==='MorningSummaryPanel.jsx'&&['../utils/morningSummaryApi.js','../utils/eventApi.js','../utils/timetableSessionApi.js'].includes(source)))return path.resolve('server/testing/plannerPreviewServices.js');}}],logLevel:'error',define:{'process.env.NODE_ENV':'"production"','import.meta.env.VITE_API_BASE_URL':'""'},build:{outDir:directory,emptyOutDir:false,lib:{entry:dated?'src/pages/DatedTimetable.preview.jsx':'src/pages/PlannerWorkspace.preview.jsx',formats:['iife'],name:'PlannerPreview',fileName:()=>'preview.js',cssFileName:'preview'}}});
   await writeFile(path.join(directory,'index.html'),'<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/preview.css"><title>Local disposable planner preview</title></head><body><div id="root"></div><script src="/preview.js"></script></body></html>');
   const app=express();app.use(express.json({limit:'1mb'}));app.use((req,res,next)=>{res.set('Cache-Control','no-store');res.set('Content-Security-Policy',"default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'");next();});
+  const sizing=dated?await buildTimetableSizingPreview():null;sizing?.register(app);
   const guard=createRequireSupabaseAuth({getClient:()=>({auth:{getUser:async token=>{const n=Number(String(token).replace('synthetic-',''));return [1,5].includes(n)?{data:{user:{id:owner(n),email_confirmed_at:'2026-01-01'}},error:null}:{data:{user:null},error:new Error('Synthetic accounts only')};}}})});
   const client=auth=>({async rpc(name,input){
     if(!sigs[name])throw new Error('Unknown fixture RPC');calls.push({name,userId:auth.userId});
+    if(name==='plannix_schedule_workspace'&&failEditingAccess)return {error:{code:'55P03'}};
+    if(name==='plannix_read_lesson_week'&&incompleteRead)return {data:{contractVersion:3,state:'ready',academicYearId:input.target_year,lessons:[]},error:null};
+    if(name==='plannix_schedule_request_status'&&unconfirmedLesson)return {data:{requestId:input.request_id,state:'not_confirmed',result:null},error:null};
+    if(name==='plannix_preview_lesson_edit'&&lessonDelay)await new Promise(r=>setTimeout(r,lessonDelay));
+    if(name==='plannix_preview_lesson_edit'&&failLesson)return {error:{code:'55P03'}};
     if(name==='plannix_preview_schedule'&&delay)await new Promise(r=>setTimeout(r,delay));
     if(name==='plannix_preview_schedule'&&failPreview)return {error:{code:'55P03'}};
     const args=sigs[name].map(v=>{const[k,t]=v.split(':');return lit(input[k])+'::'+t;});
@@ -69,16 +82,19 @@ export async function createPlannerPreviewServer(container) {
     if(name==='plannix_schedule_workspace'&&scheduled)data={...data,selection:{timelineId:currentScene.timelineId,revision:0,state:'scheduled',cutoverDate:currentScene.date}};
     if(name==='plannix_schedule_workspace'&&displayState){const t=data.timelines.find(t=>t.id===currentScene.timelineId);data={...data,today:addDays(displayState==='in-use'?t.lastEffective:t.firstEffective,1),selection:{timelineId:t.id,revision:0,state:'effective',cutoverDate:t.firstEffective}};}
     if(name==='plannix_schedule_workspace'&&failActivation)data={...data,releaseReady:true};
+    if(name==='plannix_commit_lesson_edit'&&dropLesson)throw new Error('Synthetic lesson response loss');
     if(name==='plannix_commit_schedule'&&dropCommit)throw new Error('Synthetic committed response loss');return {data,error:null};
   }});
-  registerScheduleRoutes({app,requireAuth:guard,createRequestClient:client});registerScheduleDraftRoutes({app,requireAuth:guard,createRequestClient:client});
+  registerScheduleRoutes({app,requireAuth:guard,createRequestClient:client});registerScheduleDraftRoutes({app,requireAuth:guard,createRequestClient:client});registerLessonEditRoutes({app,requireAuth:guard,createRequestClient:client});
+  app.get('/__fixture/safety',async(_req,res,next)=>{try{res.json(JSON.parse(await query("select jsonb_build_object('releaseReady',(select ready from private.plannix_schedule_release_gate where singleton),'activeSelections',(select count(*) from public.plannix_schedule_selection where active),'notificationsEnabled',false);")));}catch(e){next(e);}});
   app.get('/__fixture/scopes',(_req,res)=>res.json(scenes));
   app.post('/__fixture/control',async(req,res,next)=>{try{
-    const b=req.body||{};delay=b.delay??delay;failPreview=b.failPreview??failPreview;dropCommit=b.dropCommit??dropCommit;failActivation=b.failActivation??failActivation;scheduled=b.scheduled??scheduled;if(Object.hasOwn(b,'displayState'))displayState=b.displayState;
+    const b=req.body||{};lessonDelay=b.lessonDelay??lessonDelay;failEditingAccess=b.failEditingAccess??failEditingAccess;incompleteRead=b.incompleteRead??incompleteRead;unconfirmedLesson=b.unconfirmedLesson??unconfirmedLesson;failLesson=b.failLesson??failLesson;dropLesson=b.dropLesson??dropLesson;delay=b.delay??delay;failPreview=b.failPreview??failPreview;dropCommit=b.dropCommit??dropCommit;failActivation=b.failActivation??failActivation;scheduled=b.scheduled??scheduled;if(Object.hasOwn(b,'displayState'))displayState=b.displayState;
+    if(b.changeDatedPlan){const scene=scenes[[1,5].includes(Number(b.account))?Number(b.account):1];await query(`update public.plannix_lesson_plans set notes=notes||' changed in another dated tab',revision=revision+1 where occurrence_id=(select id from public.plannix_lesson_occurrences where timeline_id=${lit(scene.timelineId)} and base_date=${lit(addDays(scene.date,-1))}::date and not superseded);`);}
     if(b.changePlan){const oid=scenes[[1,5].includes(Number(b.account))?Number(b.account):1].occurrenceIds[b.changePlan==='first'?0:1];await query(`update public.plannix_lesson_plans set notes=notes||' changed in another tab',revision=revision+1 where occurrence_id=${lit(oid)};`);}
     res.json({calls});
   }catch(e){next(e);}});
-  app.use(express.static(directory));app.get(['/settings','/settings/events','/settings/notifications','/setup','/settings/academic-year','/classes','/classes/input','/settings/planner/:section'],(_req,res)=>res.sendFile(path.join(directory,'index.html')));app.use(errorHandler);
+  app.use(express.static(directory));app.get(['/__local-guide','/timetable','/settings','/settings/events','/settings/notifications','/setup','/settings/academic-year','/classes','/classes/input','/settings/planner/:section'],(_req,res)=>res.sendFile(path.join(directory,'index.html')));app.use(errorHandler);
   const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const url='http://127.0.0.1:'+server.address().port;
-  return {url,scenes,calls,close:async()=>{await new Promise(r=>server.close(r));await rm(directory,{recursive:true,force:true});}};
+  return {url,scenes,calls,close:async()=>{await new Promise(r=>server.close(r));await rm(directory,{recursive:true,force:true});await sizing?.close();}};
 }
