@@ -198,7 +198,7 @@ try {
   assert.match(allPrintedText, /Half term/);
   assert.match(allPrintedText, /7A/);
   assert.match(allPrintedText, /2026\/27/);
-  assert.match(allPrintedText, /earlier versions of the layout and pattern are not archived/);
+  assert.match(allPrintedText, /Published lessons use the schedule and labels saved for each date/);
   assert.match(allPrintedText, /END-OF-LONG-NOTE/);
   assert.doesNotMatch(allPrintedText, /Navigation excluded from print|Footer excluded from print|Export Excel/);
   console.log(`${printedText.length} A4 print pages inspected; long-note ending and print-only content passed.`);

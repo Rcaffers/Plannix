@@ -3,6 +3,8 @@ import webpush from 'web-push';
 import { env, requireSupabaseAdminConfig } from '../config/env.js';
 import { pushConfiguration } from '../push/service.js';
 import { endpointHash, validPushSubscription } from '../push/subscription.js';
+import {mondayOf} from '../../src/utils/datedTimetable.js';
+import {datedMorningSummary,validateEffectiveDocument} from '../../src/utils/effectiveSchedule.js';
 import { buildMorningSummary, summaryDateInfo } from '../../src/utils/morningSummary.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -19,6 +21,18 @@ export function summaryPayload(summary, notificationRef) {
     title: 'Your Plannix day', body: GENERIC_SUMMARY_BODY };
   if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024) throw unavailable();
   return payload;
+}
+
+function snapshotSummary(snapshot,date,academicYearId) {
+  const scope={academicYearId,organisationId:snapshot.year.organisationId};
+  if(snapshot.source==='dated'){
+    const source=validateEffectiveDocument(snapshot.lessonWeek,scope,mondayOf(date));
+    if(source.kind!=='dated')throw unavailable();
+    const summary=datedMorningSummary({week:source.week,date,events:snapshot.events});
+    if(summary.eligible===false)throw unavailable();return summary;
+  }
+  if(snapshot.source!=='legacy'||validateEffectiveDocument(snapshot.sourceDecision,scope,mondayOf(date)).kind!=='legacy')throw unavailable();
+  return buildMorningSummary({date,dated:snapshot.dated,periods:snapshot.periods,classes:snapshot.classes,events:snapshot.events,weeks:snapshot.weeks});
 }
 
 export function createMorningSummaryDelivery({ config = env, createClientImpl = createClient,
@@ -47,8 +61,7 @@ export function createMorningSummaryDelivery({ config = env, createClientImpl = 
     if (!snapshot || snapshot.date !== date || snapshot.year?.id !== academicYearId
       || !summaryDateInfo(date, snapshot.year).eligible) throw unavailable();
     try {
-      return buildMorningSummary({ date, dated: snapshot.dated, periods: snapshot.periods,
-        classes: snapshot.classes, events: snapshot.events, weeks: snapshot.weeks });
+      return snapshotSummary(snapshot,date,academicYearId);
     } catch { throw unavailable(); }
   }
   async function resolveReference(userId, notificationRef) {
@@ -59,8 +72,7 @@ export function createMorningSummaryDelivery({ config = env, createClientImpl = 
     if (!snapshot || !DATE.test(snapshot.date) || !UUID.test(snapshot.year?.id)
       || !summaryDateInfo(snapshot.date, snapshot.year).eligible) throw unavailable();
     try {
-      return buildMorningSummary({ date: snapshot.date, dated: snapshot.dated, periods: snapshot.periods,
-        classes: snapshot.classes, events: snapshot.events, weeks: snapshot.weeks });
+      return snapshotSummary(snapshot,snapshot.date,snapshot.year.id);
     } catch { throw unavailable(); }
   }
   async function run({ maxJobs = 4, concurrency = 4, pilotUserId, signal } = {}) {

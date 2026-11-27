@@ -4,6 +4,8 @@ import { useAcademicYear } from '../context/AcademicYearContext.jsx';
 import { useClasses } from '../context/ClassContext.jsx';
 import { useTimetableLayout } from '../context/TimetableLayoutContext.jsx';
 import { fetchDatedTimetableSessions } from '../utils/timetableSessionApi.js';
+import {plannerApi} from '../utils/plannerApi.js';
+import {readEffectiveWeek,datedMorningSummary} from '../utils/effectiveSchedule.js';
 import { eventApi } from '../utils/eventApi.js';
 import { morningSummaryApi } from '../utils/morningSummaryApi.js';
 import { serverManagedAuth, captureServerOperationContext, assertServerOperationContext } from '../utils/serverAuthTransport.js';
@@ -21,7 +23,7 @@ const savedPreferences = result => ({ enabled:result.enabled, deliveryTime:resul
 
 export default function MorningSummaryPanel({ userId, organisationId, detailDevice = null,
   preferenceApi = morningSummaryApi,
-  loadDated = fetchDatedTimetableSessions, listEvents = eventApi.list }) {
+  loadDated = fetchDatedTimetableSessions, listEvents = eventApi.list, readSchedule = plannerApi, previewTimeline = null }) {
   const year = useAcademicYear();
   const location = useLocation();
   const classes = useClasses();
@@ -346,9 +348,8 @@ export default function MorningSummaryPanel({ userId, organisationId, detailDevi
 
   const selectedYear = year.selectedAcademicYearId && year.academicYear?.id === year.selectedAcademicYearId
     && !year.isLoading ? year.academicYear : null;
-  const eligibility = selectedYear ? summaryDateInfo(date, selectedYear) : null;
-  const ready = Boolean(userId && organisationId && selectedYear && eligibility?.eligible && layout.isPersisted && layout.timetableId
-    && !layout.isLoading && classes.isLoaded && !classes.isLoading && !year.error && !layout.error && !classes.error);
+  const initialEligibility = selectedYear ? summaryDateInfo(date,{...selectedYear,holidays:[]}) : null;
+  const ready = Boolean(userId && organisationId && selectedYear && initialEligibility?.eligible && !year.error);
   const scope = ready ? JSON.stringify([userId, organisationId, year.selectedAcademicYearId, date, layout.timetableId,
     layout.revision, classes.revision, selectedYear.holidays]) : '';
   const [preview, setPreview] = useState({ scope: '', status: 'idle', summary: null, reference: '' });
@@ -378,20 +379,29 @@ export default function MorningSummaryPanel({ userId, organisationId, detailDevi
     return () => { controller.abort(); linkedGeneration.current++; };
   }, [linkedScope, linkedRetry, preferenceApi]);
   const active = preview.scope === scope ? preview : { scope, status: scope ? 'loading' : 'idle', summary: null, reference: '' };
+  const eligibility = active.status === 'closed' ? active.summary : initialEligibility;
 
   useEffect(() => {
     const ticket = ++previewGeneration.current;
     const controller = new AbortController();
     setPreview({ scope, status: scope ? 'loading' : 'idle', summary: null, reference: '' });
-    if (scope) Promise.all([
-      loadDated({ organisationId, academicYearId: year.selectedAcademicYearId,
-        timetableId: layout.timetableId, weekStartDate: eligibility.monday }, { signal: controller.signal }),
-      listEvents(year.selectedAcademicYearId, { from: date, to: date, signal: controller.signal }),
-    ]).then(([dated, eventResult]) => {
-      if (ticket !== previewGeneration.current || controller.signal.aborted) return;
-      const summary = buildMorningSummary({ date, dated, periods: layout.periods,
-        classes: classes.authoritativeEntries, events: eventResult.events, weeks: layout.weeks });
-      setPreview({ scope, status: 'ready', summary, reference: '' });
+    if (scope) (async()=>{
+      const source=await readEffectiveWeek({scope:{userId,organisationId,academicYearId:year.selectedAcademicYearId},monday:initialEligibility.monday,read:readSchedule,signal:controller.signal,timelineId:previewTimeline});
+      if(source.kind==='dated'){
+        const events=await listEvents(year.selectedAcademicYearId,{from:date,to:date,signal:controller.signal});
+        return datedMorningSummary({week:source.week,date,events:events.events});
+      }
+      const legacyEligibility=summaryDateInfo(date,selectedYear);
+      if(!legacyEligibility.eligible)return legacyEligibility;
+      if(!layout.isPersisted||!layout.timetableId||layout.isLoading||!classes.isLoaded||classes.isLoading||layout.error||classes.error)return {...legacyEligibility,pendingLayout:true};
+      const [dated,eventResult]=await Promise.all([
+        loadDated({organisationId,academicYearId:year.selectedAcademicYearId,timetableId:layout.timetableId,weekStartDate:initialEligibility.monday},{signal:controller.signal}),
+        listEvents(year.selectedAcademicYearId,{from:date,to:date,signal:controller.signal}),
+      ]);
+      return buildMorningSummary({date,dated,periods:layout.periods,classes:classes.authoritativeEntries,events:eventResult.events,weeks:layout.weeks});
+    })().then(summary=>{
+      if(ticket!==previewGeneration.current||controller.signal.aborted)return;
+      setPreview({scope,status:summary.pendingLayout?'idle':summary.eligible===false?'closed':'ready',summary,reference:''});
     }).catch(error => {
       if (ticket !== previewGeneration.current || controller.signal.aborted) return;
       setPreview({ scope, status: 'error', summary: null, reference: safeRequestReference(error) });

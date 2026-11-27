@@ -18,6 +18,7 @@ const hash = endpointHash(endpoint);
 const config = { supabaseUrl: 'https://example.test', supabaseSecretKey: 'synthetic-fixture' };
 const vapid = { subject: 'mailto:fixture@example.test', publicKey: 'synthetic-public', privateKey: 'synthetic-private' };
 const snapshot = {
+  source:'legacy',sourceDecision:{contractVersion:3,state:'not_activated',active:false,lessons:[],academicYearId:yearId,weekStartDate:'2026-10-05'},
   year: { id: yearId, startDate: '2026-09-01', endDate: '2027-08-31' }, date: '2026-10-05',
   dated: { weekStartDate: '2026-10-05', repeatingWeekId: weekId,
     sessions: [{ day: 0, periodId, classId, title: 'Fractions', notes: 'private lesson notes' }] },
@@ -233,4 +234,25 @@ test('polling AbortSignal reaches the database request and prevents transport', 
   controller.abort();
   await assert.rejects(running, /unavailable/);
   assert.equal(pushes, 0);
+});
+
+test('dated worker and notification-reference resolution share frozen daily data without changing push format',async()=>{
+ const period={...snapshot.periods[0],label:'Frozen period',startTime:'09:00:00',endTime:'10:00:00'};
+ const week={contractVersion:3,state:'ready',active:true,complete:true,academicYearId:yearId,organisationId:'org',timelineId:'timeline',revision:1,selectionRevision:1,weekStartDate:'2026-10-05',weekCode:1,cadence:2,
+  days:Array.from({length:5},(_,i)=>({date:'2026-10-0'+(5+i),closed:false,periods:[period]})),lessons:[{id:'lesson',classId,className:'Frozen class',date:'2026-10-05',periodId,startTime:'09:00:00',endTime:'10:00:00',title:'Frozen title',notes:'Private saved notes',resources:[],cancelled:false,expected:{occurrenceRevision:1}}]};
+ const datedSnapshot={source:'dated',year:{...snapshot.year,organisationId:'org'},date:snapshot.date,lessonWeek:week,events:snapshot.events};
+ const h=harness({snapshotValue:datedSnapshot});const expected=await h.service.resolve(userId,yearId,snapshot.date);
+ assert.equal(expected.week,'B');assert.equal(expected.lessons[0].className,'Frozen class');assert.equal(expected.lessons[0].startTime,'09:00');
+ assert.deepEqual(await h.service.resolveReference(userId,notificationRef),expected);
+ await h.service.run({pilotUserId:userId});assert.equal(h.pushes.length,1);assert.doesNotMatch(h.pushes[0][1],/Frozen|Private|notes/);
+ for(const change of [s=>s.source='unknown',s=>s.lessonWeek.organisationId='foreign',s=>s.lessonWeek.complete=false,s=>delete s.lessonWeek.days[0].periods]){
+  const invalid=structuredClone(datedSnapshot);change(invalid);const bad=harness({snapshotValue:invalid});await assert.rejects(bad.service.resolve(userId,yearId,snapshot.date),/unavailable/);await assert.rejects(bad.service.resolveReference(userId,notificationRef),/unavailable/);assert.equal(bad.pushes.length,0);
+ }
+});
+
+test('worker and detail require an explicit valid legacy decision; malformed legacy data cannot imply fallback',async()=>{
+ for(const patch of [{source:undefined},{source:'unknown'},{sourceDecision:null},{sourceDecision:{...snapshot.sourceDecision,state:'ready'}},{sourceDecision:{...snapshot.sourceDecision,academicYearId:userId}},{sourceDecision:{...snapshot.sourceDecision,active:true}}]){
+  const h=harness({snapshotValue:{...snapshot,...patch}});await assert.rejects(h.service.resolve(userId,yearId,snapshot.date),/unavailable/);await assert.rejects(h.service.resolveReference(userId,notificationRef),/unavailable/);assert.equal(h.pushes.length,0);
+ }
+ const scheduled=harness({snapshotValue:{...snapshot,sourceDecision:{...snapshot.sourceDecision,state:'scheduled'}}});assert.equal((await scheduled.service.resolve(userId,yearId,snapshot.date)).lessons[0].title,'Fractions');
 });

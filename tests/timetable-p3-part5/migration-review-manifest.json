@@ -1,0 +1,21 @@
+{
+  "base": "23857f9f4e02630746b5727c3aaa6d4c429a56a7",
+  "migrations": {
+    "20261127120000_add_effective_summary_source.sql": "7e6216ac9a93beb066fb6a6de2d1652691999521e61767f494b74c76e3f56343"
+  },
+  "changedExistingSignatures": [
+    "plannix_morning_summary_snapshot(uuid,uuid,date)",
+    "private.plannix_claim_morning_summary_pilot_jobs_at(timestamp with time zone,integer,uuid)",
+    "private.plannix_claim_morning_summary_device_at(uuid,date,uuid,text,bigint,uuid,timestamp with time zone)",
+    "private.plannix_morning_summary_dispatch_seconds_at(uuid,date,uuid,text,uuid,bigint,uuid,timestamp with time zone,interval)",
+    "plannix_authorize_morning_summary_detail(uuid,text,uuid,uuid,uuid)"
+  ],
+  "newPrivateSignatures": [
+    "private.plannix_p35_check_scope(uuid,uuid)",
+    "private.plannix_p35_resolve_schedule_week(uuid,uuid,date,uuid)",
+    "private.plannix_p35_read_schedule_week(uuid,uuid,date,uuid)",
+    "private.plannix_p35_read_lesson_week(uuid,uuid,date,uuid)",
+    "private.plannix_p35_legacy_summary_snapshot(uuid,uuid,date)",
+    "private.plannix_p35_summary_day_open(uuid,uuid,date)"
+  ]
+}

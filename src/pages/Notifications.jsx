@@ -13,7 +13,7 @@ import './Settings.css';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-export default function Notifications({ userId, organisationId }) {
+export default function Notifications({ userId, organisationId, summarySource = null }) {
   const [configured, setConfigured] = useState(false);
   const [registered, setRegistered] = useState(null);
   const [detailAvailable, setDetailAvailable] = useState(false);
@@ -380,7 +380,7 @@ export default function Notifications({ userId, organisationId }) {
           <button className="settings-reset" type="button" disabled={!supported || !coordinated || !configured || loading || busy || !registered || permission !== 'granted'} onClick={test}>Send test notification</button>
         </div>
         <p className="settings-hint">A successful test request means the push service accepted it; your device may still delay or suppress delivery.</p>
-        <MorningSummaryPanel userId={userId} organisationId={organisationId}
+        <MorningSummaryPanel {...summarySource} userId={userId} organisationId={organisationId}
           detailDevice={serverManagedAuth ? {
             available:detailAvailable, registered, bound:bindingCurrent,
             enabled:detailEnabled, policyEnabled:detailPolicyEnabled,

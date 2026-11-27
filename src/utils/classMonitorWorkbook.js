@@ -33,16 +33,16 @@ export function classMonitorExportRows(rows, className) {
     const range = row.type === 'holiday' || row.type === 'school-unknown';
     const date = range ? row.visibleStart : row.date;
     const period = range ? '' : `Period ${row.periodOrder + 1}`;
-    const title = row.type === 'lesson' ? row.title || '' : row.label;
+    const title = row.type === 'lesson' || row.cancelled ? row.title || '' : row.label;
     const notes = range
       ? row.visibleStart !== row.startDate || row.visibleEnd !== row.endDate
         ? `Displayed range: ${displayDate(row.visibleStart)}–${displayDate(row.visibleEnd)}. Original range: ${displayDate(row.startDate)}–${displayDate(row.endDate)}.`
         : `End date: ${displayDate(row.endDate)}.`
-      : row.type === 'lesson' ? row.notes || '' : '';
+      : row.type === 'lesson' || row.cancelled ? row.notes || '' : '';
     const entryType = row.type === 'lesson' ? 'Lesson'
       : row.type === 'closure' ? `Lesson not held — ${row.label}`
         : row.type === 'school-unknown' ? 'School holiday or closure' : 'Public holiday';
-    return [dateCell(date), textCell(period), textCell(className), textCell(title), textCell(notes), textCell(entryType)];
+    return [dateCell(date), textCell(period), textCell(row.className || className), textCell(title), textCell(notes), textCell(entryType)];
   });
 }
 

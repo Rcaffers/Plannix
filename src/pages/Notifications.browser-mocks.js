@@ -74,3 +74,5 @@ export const morningSummaryApi = {
     return saved;
   },
 };
+
+export async function plannerApi(_scope,path){const q=new URLSearchParams(path.split('?')[1]);return {contractVersion:3,state:'not_activated',active:false,academicYearId:q.get('academicYearId'),weekStartDate:q.get('weekStartDate'),lessons:[]};}

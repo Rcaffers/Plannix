@@ -5,8 +5,10 @@ import { useClasses } from '../context/ClassContext.jsx';
 import { useTimetableLayout } from '../context/TimetableLayoutContext.jsx';
 import { useTimetableSessions } from '../context/TimetableSessionContext.jsx';
 import { fetchDatedTimetableSessions, fetchRecurringTimetableSessions } from '../utils/timetableSessionApi.js';
+import {plannerApi} from '../utils/plannerApi.js';
+import {readEffectiveWeek,coherentEffectiveWeeks,datedClasses,datedMonitorRows} from '../utils/effectiveSchedule.js';
 import { safeRequestReference } from '../utils/requestReference.js';
-import { buildClassMonitor, isPastClassMonitorRow, londonCalendarToday, reportDateError, reportMondays } from '../utils/classMonitor.js';
+import { buildClassMonitor, isPastClassMonitorRow, londonCalendarToday, reportDateError, reportMondays, mondayFor } from '../utils/classMonitor.js';
 import { buildClassMonitorWorkbook, classMonitorFilename } from '../utils/classMonitorWorkbook.js';
 import '../components/ProjectCard.css';
 import './Settings.css';
@@ -17,7 +19,7 @@ const dateLabel = ymd => {
   return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
     .format(new Date(year, month - 1, day, 12));
 };
-const REPORT_LIMITATIONS = 'Read-only lessons from the saved dated timetable. This report uses the current period times and repeating pattern; earlier versions of the layout and pattern are not archived. School records do not yet store whether they are holidays or closures, so unclassified ranges are not counted as missed lessons.';
+const REPORT_LIMITATIONS = 'Read-only lessons from the saved dated timetable. Published lessons use the schedule and labels saved for each date.';
 
 async function loadDatedWeeks(scope, mondays, signal) {
   const weeks = new Array(mondays.length);
@@ -34,7 +36,7 @@ async function loadDatedWeeks(scope, mondays, signal) {
 
 const systemClock = () => new Date();
 
-export default function Reports({ user, clock = systemClock }) {
+export default function Reports({ user, clock = systemClock, readSchedule = plannerApi, previewTimeline = null }) {
   const { academicYear, selectedAcademicYearId, isLoading: yearLoading, error: yearError,
     requestReference: yearReference } = useAcademicYear();
   const classes = useClasses();
@@ -50,22 +52,22 @@ export default function Reports({ user, clock = systemClock }) {
   const generation = useRef(0);
   const yearId = selectedAcademicYearId;
   const yearReady = Boolean(yearId && academicYear?.id === yearId && !yearLoading);
-  const savedClasses = classes.isLoaded ? (classes.authoritativeEntries || []).filter(entry => entry.id) : [];
+  const effectiveClasses = result.dataScope?.startsWith(`${user?.id}:${user?.organisationId}:${yearId}:`) && result.kind === 'dated' ? result.classes : null;
+  const savedClasses = effectiveClasses || (classes.isLoaded ? (classes.authoritativeEntries || []).filter(entry => entry.id) : []);
   const classId = selection.yearId === yearId && savedClasses.some(entry => entry.id === selection.classId)
     ? selection.classId : '';
   const from = dates.yearId === yearId ? dates.from : academicYear?.startDate || '';
   const to = dates.yearId === yearId ? dates.to : academicYear?.endDate || '';
   const dateError = yearReady ? reportDateError(from, to, academicYear) : '';
-  const scope = user?.id && user.organisationId && yearReady && classes.isLoaded && layout.isPersisted
-    && layout.timetableId && classId && !dateError
+  const scope = user?.id && user.organisationId && yearReady && !dateError
     ? `${user.id}:${user.organisationId}:${yearId}:${layout.timetableId}:${layout.revision}:${sessions.revision}:${classes.revision}:${classId}:${from}:${to}:${JSON.stringify(academicYear.holidays)}` : '';
-  const active = result.scope === scope ? result : { scope, status: scope ? 'loading' : 'idle', rows: [], error: null };
+  const active = result.scope === scope ? {...result,status:classId?result.status:'idle', rows:result.kind === 'dated' ? datedMonitorRows({weeks:result.weeks,classId,from,to}) : result.rows} : { scope, status: scope ? 'loading' : 'idle', rows: [], error: null };
   const displayScope = `${user?.id || ''}:${user?.organisationId || ''}:${yearId || ''}:${classId}`;
   const hidePast = lessonDisplay.scope !== displayScope || lessonDisplay.hidePast;
   const displayedRows = hidePast ? active.rows.filter(row => !isPastClassMonitorRow(row, today)) : active.rows;
   const selectedClass = savedClasses.find(entry => entry.id === classId);
   const canUseReport = Boolean(scope && selectedClass && active.status === 'ready' && !dateError
-    && !yearError && !classes.error && !layout.error && !classes.isLoading && !layout.isLoading);
+    && !yearError && (active.kind === 'dated' || (!classes.error && !layout.error && !classes.isLoading && !layout.isLoading)));
   const patternScope = useMemo(() => ({ organisationId: user?.organisationId, academicYearId: yearId,
     timetableId: layout.timetableId }), [user?.organisationId, yearId, layout.timetableId]);
 
@@ -91,23 +93,37 @@ export default function Reports({ user, clock = systemClock }) {
     const current = ++generation.current;
     const controller = new AbortController();
     if (!scope) return () => { generation.current += 1; controller.abort(); };
-    setResult({ scope, status: 'loading', rows: [], error: null });
-    const mondays = reportMondays(from, to, academicYear);
-    Promise.all([
-      mondays.length ? fetchRecurringTimetableSessions(patternScope, { signal: controller.signal }) : Promise.resolve({ weeks: [] }),
-      loadDatedWeeks(patternScope, mondays, controller.signal),
-    ]).then(([recurring, datedWeeks]) => {
-      if (generation.current !== current || controller.signal.aborted) return;
-      if (datedWeeks.some(week => week.revision !== recurring.revision)) {
-        setResult({ scope, status: 'error', rows: [], error: null });
-        return;
+    setResult(previous=>({...previous,scope,status:'loading',rows:[],error:null}));
+    // Frozen closures must not be pre-filtered by today's editable calendar.
+    const mondays = reportMondays(from, to, {...academicYear,holidays:[]});
+    // Even a weekend-only range needs an explicit source decision. Keep the
+    // legacy report's empty weekday request list separate from that decision.
+    const readMondays=mondays.length?mondays:[mondayFor(from)];
+    const readScope={userId:user.id,organisationId:user.organisationId,academicYearId:yearId};
+    (async()=>{
+      const sources=[];
+      // Bounded fanout; every week must confirm the same selection/revision.
+      for(let i=0;i<readMondays.length;i+=4)sources.push(...await Promise.all(readMondays.slice(i,i+4).map(monday=>readEffectiveWeek({scope:readScope,monday,read:readSchedule,signal:controller.signal,timelineId:previewTimeline}))));
+      coherentEffectiveWeeks(sources);
+      if(sources[0]?.kind==='dated'){
+        const weeks=sources.map(s=>s.week);
+        return {kind:'dated',weeks,classes:datedClasses(weeks),rows:[],dataScope:`${user.id}:${user.organisationId}:${yearId}:${from}:${to}`};
       }
-      setResult({ scope, status: 'ready', rows: buildClassMonitor({ year: academicYear, from, to,
-        classId, datedWeeks, recurringWeeks: recurring.weeks, periods: layout.periods }), error: null });
+      if(!classId)return {kind:'legacy',rows:[]};
+      if(!classes.isLoaded||!layout.isPersisted||!layout.timetableId||classes.error||layout.error)throw Error('Complete report data is unavailable.');
+      const [recurring,datedWeeks]=await Promise.all([
+        mondays.length?fetchRecurringTimetableSessions(patternScope,{signal:controller.signal}):Promise.resolve({weeks:[]}),
+        loadDatedWeeks(patternScope,mondays,controller.signal),
+      ]);
+      if(datedWeeks.some(week=>week.revision!==recurring.revision))throw Error('The timetable changed.');
+      return {kind:'legacy',rows:buildClassMonitor({year:academicYear,from,to,classId,datedWeeks,recurringWeeks:recurring.weeks,periods:layout.periods})};
+    })().then(data=>{
+      if(generation.current!==current||controller.signal.aborted)return;
+      setResult(previous=>({scope,status:'ready',...data,...(data.kind==='dated'?{classes:[...new Map([...(classes.authoritativeEntries||[]),...(previous.dataScope?.startsWith(`${user.id}:${user.organisationId}:${yearId}:`)?previous.classes||[]:[]),...data.classes].map(entry=>[entry.id,entry])).values()]}:{}),error:null}));
     }).catch(error => {
       if (generation.current !== current || controller.signal.aborted) return;
       controller.abort();
-      setResult({ scope, status: 'error', rows: [], error: safeRequestReference(error) });
+      setResult(previous=>({...previous,scope,status:'error',rows:[],error:safeRequestReference(error)}));
     });
     return () => { generation.current += 1; controller.abort(); };
   }, [scope, retry]);
@@ -148,7 +164,7 @@ export default function Reports({ user, clock = systemClock }) {
       {yearReady ? <p className="reports-year">Academic year: <strong>{academicYear.label}</strong></p> : null}
       <div className="reports-filters">
         <div className="settings-field reports-class-filter"><label htmlFor="report-class">Class</label><select id="report-class" value={classId}
-          disabled={!yearReady || !classes.isLoaded || !layout.isPersisted}
+          disabled={!yearReady || (!effectiveClasses && (!classes.isLoaded || !layout.isPersisted))}
           onChange={event => setSelection({ yearId, classId: event.target.value })}>
           <option value="">Choose a class</option>{savedClasses.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </select></div>
@@ -187,7 +203,7 @@ export default function Reports({ user, clock = systemClock }) {
           : <article className={`reports-entry${row.type === 'closure' ? ' reports-entry--closure' : ''}`} key={`${row.date}-${row.periodId}-${row.sessionId || index}`}>
             <p className="reports-entry-date">{dateLabel(row.date)} · Period {row.periodOrder + 1}</p>
             {row.type === 'closure' ? <strong>Lesson not held — {row.label}</strong>
-              : <div className={`lesson-card reports-lesson${isPastClassMonitorRow(row, today) ? ' reports-lesson--past' : ''}`}><strong className="session-class">{selectedClass?.name}</strong>
+              : <div className={`lesson-card reports-lesson${isPastClassMonitorRow(row, today) ? ' reports-lesson--past' : ''}`}><strong className="session-class">{row.className || selectedClass?.name}</strong>
                 {row.title ? <span className="session-lesson-title">{row.title}</span> : null}
                 {row.notes ? <span className="session-lesson-notes">{row.notes}</span> : null}</div>}
           </article>)}

@@ -93,7 +93,7 @@ function ReportsFixture() {
   const [now,setNow]=useState('2026-11-02T12:00:00Z');
   const clock=React.useMemo(()=>()=>new Date(now),[now]);
   window.switchReportUser=setUserId; window.setReportNow=setNow;
-  return <Reports user={{id:userId,organisationId:ORGANISATION}} clock={clock} />;
+  return <Reports user={{id:userId,organisationId:ORGANISATION}} clock={clock} readSchedule={async (_scope,path)=>{const q=new URLSearchParams(path.split('?')[1]);return {contractVersion:3,state:'not_activated',active:false,academicYearId:q.get('academicYearId'),weekStartDate:q.get('weekStartDate'),lessons:[]};}} />;
 }
 const router = createMemoryRouter([{ path: '/reports', element: <ReportsFixture /> },
   { path: '/', element: <p>Home</p> }], { initialEntries: ['/reports'] });
@@ -119,9 +119,8 @@ async function run() {
   check(host.querySelector('.settings-breadcrumb')?.textContent.trim() === 'Home / Reports'
     && host.querySelector('.reports-card') && host.querySelectorAll('.settings-timetable-form').length === 1,
   'authenticated Reports view has the expected breadcrumb and one settings card');
-  check(host.textContent.includes('earlier versions of the layout and pattern are not archived')
-    && host.textContent.includes('unclassified ranges are not counted as missed lessons'),
-  'historical pattern and closure classification limits are visible');
+  check(host.textContent.includes('Published lessons use the schedule and labels saved for each date.'),
+  'approved dated-source note is visible');
   check(host.querySelector('.reports-tabs button[aria-pressed="true"]')?.textContent === 'Class Monitor'
     && host.querySelector('#report-from').value === '2026-09-01'
     && host.querySelector('#report-to').value === '2027-08-31', 'selected report and year-wide defaults');

@@ -138,3 +138,7 @@ The operator authorized the reads/content review from exact P3.3 commit `504e34f
 ## P3.4 second review slice — 27 November 2026
 
 Authorized from exact local slice 1 commit `b2c6592523aa379d06d070d7bbb32cc55cc9cdb8` in a separate worktree. Personal-only cancel, move, swap and same-class eight-week planning push/delete-and-pull reuse the reviewed P2.2 preview/commit/status contracts. One-off room changes are excluded; this supersedes the earlier room-control assumption for the second review. See [slice 2 evidence](p3-part4-slice2.md). P3.3 teacher acceptance remains pending before release; signup/email and actual PostgREST remain P4. Gate closed and notifications disabled.
+
+## P3.5 effective consumer review — 27 November 2026
+
+Authorized from exact local slice 2 commit `23857f9f4e02630746b5727c3aaa6d4c429a56a7` in a separate worktree. Class Monitor/Excel/print and summary preview/worker/detail use the effective dated source while preserving their existing presentation and permissions. The operator approved only the correction of the obsolete Class Monitor archive note. See [P3.5 evidence](p3-part5.md) for source selection, exact worker trust/access, catalog comparison and local review. P3.3 teacher acceptance remains pending before release; actual signup/email/PostgREST remain P4. No release or activation is authorized; notifications stay disabled.
