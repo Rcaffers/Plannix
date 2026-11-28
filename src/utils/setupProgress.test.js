@@ -27,3 +27,13 @@ test('hidden guide preferences are scoped to account and step', () => {
   assert.notEqual(setupGuideKey('account-a','classes'),setupGuideKey('account-b','classes'));
   assert.notEqual(setupGuideKey('account-a','classes'),setupGuideKey('account-a','year'));
 });
+
+test('Events page help is separate from the checklist and repeating placement help names the real controls',async()=>{
+ const {SETUP_STEPS,PAGE_GUIDES}=await import('./setupProgress.js');
+ assert.equal(SETUP_STEPS.some(s=>s.id==='events'),false);
+ const event=PAGE_GUIDES.find(s=>s.id==='events');
+ for(const label of ['Add event','Save event','Edit event','Delete event','Cancel','Export events','Show weekend events in timetable'])assert.ok(event.save.includes(label),label);
+ const placement=SETUP_STEPS.find(s=>s.id==='placements');
+ assert.ok(placement.save.indexOf('Edit classes')<placement.save.indexOf('Finish editing'));
+ assert.match(placement.save,/Select a class from the palette/);
+});

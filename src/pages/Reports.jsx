@@ -160,7 +160,7 @@ export default function Reports({ user, clock = systemClock, readSchedule = plan
       {yearError ? <div className="reports-error" role="alert"><p>{yearError}</p>{yearReference ? <p>Support reference: <code>{yearReference}</code></p> : null}</div> : null}
       {classes.error ? <div className="reports-error" role="alert"><p>{classes.error}</p>{classes.requestReference ? <p>Support reference: <code>{classes.requestReference}</code></p> : null}<button type="button" className="settings-reset" onClick={classes.reload}>Retry classes</button></div> : null}
       {layout.error ? <div className="reports-error" role="alert"><p>{layout.error}</p>{layout.requestReference ? <p>Support reference: <code>{layout.requestReference}</code></p> : null}<button type="button" className="settings-reset" onClick={layout.reload}>Retry timetable</button></div> : null}
-      {yearReady && !layout.isLoading && !layout.isPersisted ? <p role="status">Save a timetable layout in Settings before viewing scheduled lessons.</p> : null}
+      {yearReady && active.kind === 'legacy' && !layout.isLoading && !layout.isPersisted ? <p role="status">Save a timetable layout in Settings before viewing scheduled lessons.</p> : null}
       {yearReady ? <p className="reports-year">Academic year: <strong>{academicYear.label}</strong></p> : null}
       <div className="reports-filters">
         <div className="settings-field reports-class-filter"><label htmlFor="report-class">Class</label><select id="report-class" value={classId}

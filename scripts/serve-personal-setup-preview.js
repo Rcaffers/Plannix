@@ -1,0 +1,4 @@
+import {createPersonalSetupPreviewServer} from '../server/testing/personalSetupPreviewServer.js';
+const source=process.env.PLANNIX_P36_REUSE_PREVIEW;let existingAccounts=null;if(source){if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(source))throw Error('Existing preview must be loopback only');const response=await fetch(source+'/__p36/accounts');if(!response.ok)throw Error('Existing preview unavailable');existingAccounts=await response.json();}
+const server=await createPersonalSetupPreviewServer(process.env.PLANNIX_P2_TEST_CONTAINER,{existingAccounts});console.log('LOCAL_DISPOSABLE_CONTAINER='+process.env.PLANNIX_P2_TEST_CONTAINER);console.log('LOCAL_DISPOSABLE_PREVIEW='+server.url+'/settings/academic-year');
+for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{await server.close();process.exit(0);});

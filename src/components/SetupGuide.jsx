@@ -4,7 +4,7 @@ import { useAcademicYear } from '../context/AcademicYearContext';
 import { useClasses } from '../context/ClassContext';
 import { useTimetableLayout } from '../context/TimetableLayoutContext';
 import { useTimetableSessions } from '../context/TimetableSessionContext';
-import { SETUP_STEPS, setupCompletion, setupGuideKey } from '../utils/setupProgress';
+import { SETUP_STEPS, PAGE_GUIDES, setupCompletion, setupGuideKey } from '../utils/setupProgress';
 import { SETUP_GUIDANCE_CHANGED, setSetupGuidanceVisible, setupGuidancePreference } from '../utils/setupGuidance';
 import { aiConnectionApi } from '../utils/aiConnectionApi';
 import { morningSummaryApi } from '../utils/morningSummaryApi';
@@ -36,8 +36,8 @@ export function useSetupCompletion() {
 }
 
 export default function SetupGuide({ userId, stepId, children, draftMode = false }) {
-  const originalStep = SETUP_STEPS.find(item => item.id === stepId);
-  const step = draftMode && originalStep ? {...originalStep,...(stepId==='placements'?{next:'/classes/input',save:'Select a slot and class, wait for the automatic save to the timetable draft, then choose Finish editing. Choose Finish timetable setup for your first timetable, or Apply timetable changes for later changes. Review the start date and all Settings and holiday changes, then preview and resolve any lesson-plan decisions before applying. If editing is paused, choose Edit classes first.'}:{})} : originalStep;
+  const originalStep = [...SETUP_STEPS, ...PAGE_GUIDES].find(item => item.id === stepId);
+  const step = draftMode && originalStep ? {...originalStep,...(stepId==='placements'?{next:'/classes/input',save:originalStep.save+' For your first timetable, choose Finish timetable setup. For an existing timetable, choose Apply timetable changes. In When should these changes start?, choose Preview changes, review the date and all pending Settings, class, room and holiday changes, resolve any required lesson-plan decisions, then use the matching final action.'}:{})} : originalStep;
   const key = setupGuideKey(userId, stepId);
   const [, refreshPreference] = useState(0);
   const [sessionTick, setSessionTick] = useState(0);

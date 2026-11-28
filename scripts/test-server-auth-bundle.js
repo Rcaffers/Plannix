@@ -25,12 +25,12 @@ try {
   const scripts = await Promise.all(assets.filter(name => name.endsWith('.js'))
     .map(name => readFile(path.join(output, 'assets', name), 'utf8')));
   const text = scripts.join('\n');
-  for (const marker of ['refresh_token', 'supabase.auth.token', 'detectSessionInUrl',
+  for (const marker of ['/__p36/','__p36Session','Local synthetic P3.6','Inspect published timeline (local only)','refresh_token', 'supabase.auth.token', 'detectSessionInUrl',
     'plannix-server-stage3']) {
     assert.equal(text.includes(marker), false, `Browser SDK marker remains: ${marker}`);
   }
   assert.equal(text.includes('Browser Supabase access is unavailable'), true);
-  for (const marker of ['/__local-timetable-comparison','/__sizing/','Local timetable size comparison','Local lesson test controls','Lose lesson save replies','Fail next lesson previews','Facilitator controls — local synthetic data only','plannix-local-test-controls','Synthetic account','/__fixture/control', '__plannerModel','Change notes as if edited in another tab', '__plannixTimetableOperationObserver',
+  for (const marker of ['/__p36/','__p36Session','Local synthetic P3.6','Inspect published timeline (local only)','/__local-timetable-comparison','/__sizing/','Local timetable size comparison','Local lesson test controls','Lose lesson save replies','Fail next lesson previews','Facilitator controls — local synthetic data only','plannix-local-test-controls','Synthetic account','/__fixture/control', '__plannerModel','Change notes as if edited in another tab', '__plannixTimetableOperationObserver',
     '__plannixAuthTestObserver', '__timetablePendingUpdateIds', '__recoveryPlanner',
     'profile-gate-terminal', 'deletion-reconcile-terminal',
     'subscription-terminal', 'recovery-verification-terminal',
@@ -56,7 +56,7 @@ try {
   const bearerAssets = await readdir(path.join(bearerOutput, 'assets'));
   const bearerText = (await Promise.all(bearerAssets.filter(name => name.endsWith('.js'))
     .map(name => readFile(path.join(bearerOutput, 'assets', name), 'utf8')))).join('\n');
-  for (const marker of ['/__local-timetable-comparison','/__sizing/','Local timetable size comparison','Local lesson test controls','Lose lesson save replies','Fail next lesson previews','Facilitator controls — local synthetic data only','plannix-local-test-controls','Synthetic account','/__fixture/control', '__plannerModel','Change notes as if edited in another tab', '__plannixTimetableOperationObserver',
+  for (const marker of ['/__p36/','__p36Session','Local synthetic P3.6','Inspect published timeline (local only)','/__local-timetable-comparison','/__sizing/','Local timetable size comparison','Local lesson test controls','Lose lesson save replies','Fail next lesson previews','Facilitator controls — local synthetic data only','plannix-local-test-controls','Synthetic account','/__fixture/control', '__plannerModel','Change notes as if edited in another tab', '__plannixTimetableOperationObserver',
     '__plannixAuthTestObserver', '__timetablePendingUpdateIds', '__recoveryPlanner',
     'profile-gate-terminal', 'deletion-reconcile-terminal',
     'subscription-terminal', 'recovery-verification-terminal',

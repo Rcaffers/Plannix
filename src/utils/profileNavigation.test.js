@@ -59,7 +59,7 @@ test('setup is absent from desktop and mobile primary links but remains in both 
   const mobileAccount = header.slice(header.indexOf('className="mobile-nav-account"'), header.indexOf('className="mobile-nav-settings-block"'));
   assert.match(desktopAccount, /to="\/setup"[\s\S]*?Setup checklist/);
   assert.match(mobileAccount, /to="\/setup"[\s\S]*?Setup checklist/);
-  assert.match(app, /path="\/setup" element=\{privateRoute\(<SetupChecklist userId=\{user\?\.id\} \/>\)\}/);
+  assert.match(app, /path="\/setup" element=\{privateRoute\(<PersonalDraftSetup user=\{user\}><SetupChecklist userId=\{user\?\.id\} \/><\/PersonalDraftSetup>\)\}/);
 });
 
 test('name and email default to independent read-only displays with explicit edit actions', async () => {

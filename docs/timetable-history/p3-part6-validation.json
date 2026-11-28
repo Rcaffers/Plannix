@@ -1,0 +1,107 @@
+{
+  "base": "9aa7768cc0cbd13c6e70530e6af15c4ee88e9078",
+  "branch": "feature/timetable-p3-part6",
+  "currentReview": "guidance follow-up; no new SQL run",
+  "guidanceFollowup": {
+    "base": "9aa7768cc0cbd13c6e70530e6af15c4ee88e9078",
+    "scope": "Guidance/browser/client/build follow-up; full SQL gate not rerun",
+    "passed": true,
+    "executionInputs": 662,
+    "beforeManifestSha256": "273499cfad2ae63fcf97d0df90c260d3cf44d4250a0213702da6b75744788841",
+    "afterManifestSha256": "273499cfad2ae63fcf97d0df90c260d3cf44d4250a0213702da6b75744788841",
+    "guidanceChecks": 26,
+    "retainedFreshSetupChecks": 58,
+    "clientTests": 181,
+    "authTests": 80,
+    "summaryTests": 33,
+    "eventsBrowserAssertions": 168,
+    "classesGuidancePassed": true,
+    "productionBundleAuditsPassed": true,
+    "committedMigrationsByteMatched": 55,
+    "newMigrations": 0,
+    "safety": {
+      "releaseReady": false,
+      "activeSelections": 0,
+      "notificationsEnabled": false
+    },
+    "sqlAssertionsThisFollowup": 0,
+    "priorFullSqlEvidence": "/private/tmp/plannix-p36-fresh-source-reviewed",
+    "additionalCommands": [
+      {
+        "name": "client",
+        "command": "node --test src/utils/datedLessonActions.test.js src/utils/datedTimetable.test.js src/utils/plannerDates.test.js src/utils/plannerWorkspace.test.js src/utils/personalDraftAdapters.test.js src/utils/plannerApi.test.js src/utils/academicYear.test.js src/utils/academicYearApi.test.js src/utils/setupProgress.test.js src/utils/setupGuidance.test.js src/utils/classPersistence.test.js src/utils/timetableLayoutPersistence.test.js src/utils/accountDeletion.test.js src/utils/serverAuthTransport.test.js src/utils/effectiveSchedule.test.js src/utils/classMonitor.test.js src/utils/classMonitorWorkbook.test.js src/utils/morningSummary.test.js src/utils/morningSummaryApi.test.js",
+        "exitCode": 0
+      },
+      {
+        "name": "personal-auth",
+        "command": "node --test src/utils/supabaseAuth.test.js src/utils/supabaseAuthController.test.js src/utils/organisationMemberships.test.js src/utils/profileNavigation.test.js server/auth/serverSupabaseIdentity.test.js server/auth/serverSessionRouter.test.js",
+        "exitCode": 0
+      },
+      {
+        "name": "summary-server",
+        "command": "node --test server/morningSummary/delivery.test.js server/morningSummary/detail.test.js server/morningSummary/polling.test.js server/morningSummary/preferences.test.js server/morningSummary/shutdown.test.js server/routes/morning-summary-detail-guard.test.js server/routes/morning-summary-routes.test.js",
+        "exitCode": 0
+      },
+      {
+        "name": "reports-browser",
+        "command": "node scripts/test-reports-browser.js",
+        "exitCode": 0
+      },
+      {
+        "name": "notifications-browser",
+        "command": "node scripts/test-notifications-browser.js",
+        "exitCode": 0
+      },
+      {
+        "name": "build-audit",
+        "command": "node scripts/test-server-auth-bundle.js",
+        "exitCode": 0
+      }
+    ]
+  },
+  "priorFullGate": {
+    "base": "9aa7768cc0cbd13c6e70530e6af15c4ee88e9078",
+    "branch": "feature/timetable-p3-part6",
+    "evidence": "/private/tmp/plannix-p36-fresh-source-reviewed",
+    "passed": true,
+    "exitCode": 0,
+    "executionInputs": 661,
+    "manifestSha256": "d4b917f0939354a76ae5b68834698b7d187cd7065f46a6a8b7bd9aae9e5012ca",
+    "sqlAssertions": 1019,
+    "newProvisioningAssertions": 20,
+    "retainedOnboardingAssertions": 40,
+    "academicYearAssertions": 78,
+    "freshSetupRenderedChecks": 58,
+    "clientTests": 179,
+    "authTests": 80,
+    "summaryServerTests": 33,
+    "retainedRendered": {
+      "p33": 71,
+      "routing": 14,
+      "datedEditor": 53,
+      "datedActions": 32,
+      "sizingPairs": 26,
+      "p35Consumers": 45,
+      "p35PresentationPairs": 16
+    },
+    "migrationFilesByteMatched": 55,
+    "newMigrations": 0,
+    "changedExistingBodies": 0,
+    "policyOrGrantChanges": 0,
+    "cleanupVerified": true,
+    "preview": "http://127.0.0.1:50941/settings/academic-year",
+    "prototypeAudit": "open; 403/42501; invalid-target counts unknown",
+    "prototypeAuditEvidence": "/private/tmp/plannix-p3-prototype-readonly-audit.json",
+    "teacherAcceptanceP33": "deferred; pending before release",
+    "realSignupEmailPostgrest": "P4 pending",
+    "releaseGate": false,
+    "notificationsEnabled": false,
+    "committed": false,
+    "staged": false
+  },
+  "preview": "http://127.0.0.1:51648/settings/events",
+  "releaseGate": false,
+  "notificationsEnabled": false,
+  "staged": false,
+  "committed": false
+}

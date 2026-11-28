@@ -1,4 +1,4 @@
-import { SETUP_STEPS, setupGuideKey } from './setupProgress.js';
+import { SETUP_STEPS, PAGE_GUIDES, setupGuideKey } from './setupProgress.js';
 import { serverManagedAuth, captureServerOperationContext, assertServerOperationContext } from './serverAuthTransport.js';
 
 export const SETUP_GUIDANCE_CHANGED = 'plannix-setup-guidance-changed';
@@ -25,7 +25,7 @@ export function setupGuidancePreference(userId, stepId) {
 }
 
 export function setSetupGuidanceVisible(userId, stepId, visible) {
-  if (!userId || !SETUP_STEPS.some(step => step.id === stepId)) return false;
+  if (!userId || ![...SETUP_STEPS, ...PAGE_GUIDES].some(step => step.id === stepId)) return false;
   const written = write(setupGuideKey(userId, stepId), visible ? 'shown' : 'dismissed');
   announce(userId);
   return written;
@@ -42,7 +42,7 @@ export function restoreSetupGuidance(userId) {
   if (!userId) return false;
   const revision = globalThis.crypto?.randomUUID?.() || `${Date.now()}:${Math.random()}`;
   let persisted = write(revisionKey(userId), revision);
-  for (const step of SETUP_STEPS) persisted = write(setupGuideKey(userId, step.id), 'shown') && persisted;
+  for (const step of [...SETUP_STEPS, ...PAGE_GUIDES]) persisted = write(setupGuideKey(userId, step.id), 'shown') && persisted;
   announce(userId);
   return persisted;
 }

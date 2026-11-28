@@ -70,3 +70,14 @@ test('every guided step has the same completion and global restoration semantics
   assert.equal(restoreSetupGuidance('all-steps'),true);
   for (const step of SETUP_STEPS) assert.equal(setupGuidancePreference('all-steps',step.id),'shown');
 }));
+
+test('contextual Events help stays account scoped without becoming a setup completion step',()=>browser(()=>{
+ assert.equal(setSetupGuidanceVisible('event-a','events',true),true);
+ assert.equal(setupGuidancePreference('event-a','events'),'shown');
+ assert.equal(setupGuidancePreference('event-b','events'),null);
+ assert.equal(finishSetupGuidanceSave(beginSetupGuidanceSave('event-a','events')),false);
+ assert.equal(setSetupGuidanceVisible('event-a','events',false),true);
+ assert.equal(setupGuidancePreference('event-a','events'),'dismissed');
+ restoreSetupGuidance('event-a');
+ assert.equal(setupGuidancePreference('event-a','events'),'shown');
+}));

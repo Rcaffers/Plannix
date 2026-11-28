@@ -303,3 +303,10 @@ test('password update requires a recovery session and Supabase errors retain saf
     (error) => error instanceof SupabaseAuthError && error.message === 'Invalid login credentials' && error.code === 'invalid_credentials' && error.status === 400,
   );
 });
+
+test('public bearer signup discards forged school provisioning metadata',async()=>{
+ const mock=createMockClient();
+ mock.calls.signUpResult={data:{user:{id:'fresh',email:'fresh@example.test',user_metadata:{}},session:null},error:null};
+ await createSupabaseAuthAdapter({client:mock.client,location}).signup({firstName:'Synthetic',lastName:'Personal',email:'fresh@example.test',password:'synthetic-password',organisationType:'school',organisationId:'66000000-0000-4000-8000-000000000099',role:'Organisation Admin',data:{organisation_type:'school'}});
+ assert.deepEqual(mock.calls.signUp.options.data,{first_name:'Synthetic',last_name:'Personal'});
+});

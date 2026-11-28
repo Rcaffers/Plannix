@@ -912,3 +912,15 @@ test('late terminal cleanup cannot issue an anonymous marker over a concurrent n
     assert.equal(ctx.identity.calls.filter(call=>call[0]==='login').length,1,'no login replay');
   } finally {terminal.resolve(); await ctx.close();}
 });
+
+test('public signup rejects school, organisation and role provisioning fields before identity calls',async()=>{
+ const ctx=await fixture();
+ try{
+  const boot=await ctx.request('/bootstrap');
+  for(const forged of [{organisationType:'school'},{organisationId:ownerB},{role:'Organisation Admin'},{metadata:{organisation_type:'school'}}]){
+   const response=await ctx.request('/signup',{method:'POST',cookie:marker,csrf:boot.body.csrfToken,body:{firstName:'Synthetic',lastName:'Personal',email:'fresh@example.test',password:'synthetic-password',...forged}});
+   assert.equal(response.status,400);assert.deepEqual(response.body,{message:'Authentication request is invalid.'});
+  }
+  assert.equal(ctx.identity.calls.filter(c=>c[0]==='signup').length,0);
+ }finally{await ctx.close();}
+});

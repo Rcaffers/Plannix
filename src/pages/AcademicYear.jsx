@@ -421,7 +421,7 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
               {academicYears.map((year) => <option key={year.id} value={year.id}>{year.label}</option>)}
             </select>
           </div>
-          <button type="button" className="add-row-button" onClick={handleCreate} disabled={draftMode || isLoading || isSaving}>Create academic year</button>
+          <button type="button" className="add-row-button" onClick={handleCreate} disabled={isLoading || isSaving}>Create academic year</button>
         </div>
         {isLoading ? <p role="status" className="visually-hidden">Loading academic years…</p> : null}
         {error ? <p ref={saveErrorRef} tabIndex={-1} className="settings-hint settings-hint--error" role="alert">{error}</p> : null}

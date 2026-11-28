@@ -181,3 +181,9 @@ test('Stage 4 email and password operations keep provider tokens server-side',as
   assert.ok(calls.some(call=>call.path.endsWith('/user') && call.body?.password==='synthetic-new'));
   assert.equal(JSON.stringify({email,changed}).includes('synthetic-current'),false);
 });
+
+test('server signup forwards only personal name metadata despite forged school choices',async()=>{
+ const {calls,identity}=interceptedIdentity();
+ await identity.signup({email:'fresh@example.test',password:'synthetic-password',firstName:'Synthetic',lastName:'Personal',organisationType:'school',organisationId:'66000000-0000-4000-8000-000000000099',role:'Organisation Admin',redirectTo:'https://app.plannix.test/__stage3/auth/callback?state=synthetic',onVerifier:async()=>{}});
+ assert.deepEqual(calls.find(c=>c.path.endsWith('/signup')).body.data,{first_name:'Synthetic',last_name:'Personal'});
+});

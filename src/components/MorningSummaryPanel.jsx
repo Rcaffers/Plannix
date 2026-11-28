@@ -506,7 +506,7 @@ export default function MorningSummaryPanel({ userId, organisationId, detailDevi
       {!selectedYear ? <p role="status">Select a saved academic year in <Link to="/settings/academic-year">Settings</Link> to preview a summary.</p> : null}
       {selectedYear ? <p className="settings-hint">Academic year: <strong>{selectedYear.label}</strong></p> : null}
       {selectedYear && !eligibility?.eligible ? <p role="status">No morning summary — {eligibility.reason}</p> : null}
-      {selectedYear && eligibility?.eligible && !layout.isPersisted && !layout.isLoading ? <p role="status">Save a timetable layout before previewing a summary.</p> : null}
+      {selectedYear && eligibility?.eligible && active.summary?.pendingLayout && !layout.isLoading ? <p role="status">Save a timetable layout before previewing a summary.</p> : null}
       {year.error || layout.error || classes.error ? <div className="settings-error" role="alert"><p>{year.error || layout.error || classes.error}</p>
         {year.requestReference || layout.requestReference || classes.requestReference ? <p>Support reference: <code>{year.requestReference || layout.requestReference || classes.requestReference}</code></p> : null}
         {layout.error ? <button type="button" className="settings-reset" onClick={layout.reload}>Retry timetable</button> : null}
