@@ -1,6 +1,7 @@
 import DatedLessonActions,{DatedPlanningArrows} from './DatedLessonActions';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import ProjectGrid from './ProjectGrid';
+import LoadingSpinner from './LoadingSpinner';
 import EmptyTimetable from './EmptyTimetable';
 import ProjectCard from './ProjectCard';
 import {timetableProject} from '../utils/projectsData';
@@ -63,13 +64,13 @@ function DatedTimetableScope({userId,organisationId,academicYearId,api,previewTi
  const reload=useCallback(()=>setRetry(v=>v+1),[]);
  const editor=useMemo(()=>week?.timelineId?getDatedLessonEditor({scope:{...scope,timelineId:week.timelineId,previewTimeline:!!readTimeline},api,storage:localStorageForLessons()}):null,[scope,week?.timelineId,api,readTimeline]);
 
- if(error)return <section className="settings-page container"><p role="alert">{error}</p><p>Your lesson edits are kept in local recovery. Reload the timetable before continuing.</p><button className="settings-save" onClick={reload}>Reload timetable</button></section>;
- if(!week)return <p role="status">Loading timetable…</p>;
- if(['not_activated','scheduled'].includes(week.state))return <ProjectGrid projectCardProps={{enableEditing:false,showAssignedRooms:true,weekMode:'date',weekendEventsUserId:userId,onDisplayedWeekChange:changeWeek}}/>;
- return <>{plannedStart&&<p className="container published-planning-notice">Planner goes live on {plannedStart}. You can plan published lessons now.</p>}{editingError&&<div className="container"><p role="alert">{editingError}</p><button className="settings-save" onClick={reload}>Reload editing access</button></div>}<DatedGrid {...{week,editor,loading,editable,changeWeek,reload}} weekendEventsUserId={previewTimeline?null:userId}/></>;
+ const loadError=error?<section className="settings-page container"><p role="alert">{error}</p><p>Your lesson edits are kept in local recovery. Reload the timetable before continuing.</p><button className="settings-save" onClick={reload}>Reload timetable</button></section>:null;
+ if(!week)return loadError||<div className="container"><LoadingSpinner active label="Loading timetable…"/></div>;
+ if(['not_activated','scheduled'].includes(week.state))return <>{loadError}<ProjectGrid projectCardProps={{enableEditing:false,showAssignedRooms:true,weekMode:'date',weekendEventsUserId:userId,onDisplayedWeekChange:changeWeek,weekLoading:!error&&loading}}/></>;
+ return <>{loadError}{plannedStart&&<p className="container published-planning-notice">Planner goes live on {plannedStart}. You can plan published lessons now.</p>}{editingError&&<div className="container"><p role="alert">{editingError}</p><button className="settings-save" onClick={reload}>Reload editing access</button></div>}<DatedGrid {...{week,editor,changeWeek,reload}} editable={!error&&editable} loading={!error&&(loading||week.weekStartDate!==weekStart)} requestedWeek={weekStart} weekendEventsUserId={previewTimeline?null:userId}/></>;
 
 }
-function DatedGrid({week,editor,loading,editable,changeWeek,reload,weekendEventsUserId}) {
+function DatedGrid({week,editor,loading,requestedWeek,editable,changeWeek,reload,weekendEventsUserId}) {
  const projection=useMemo(()=>projectDatedWeek(week),[week]);const [opened,setOpened]=useState(null);
  const root=useRef(null),opening=useRef(0),openedRef=useRef(null),focusAfterRefresh=useRef(null);
  const s=useSyncExternalStore(editor.subscribe,editor.getSnapshot);
@@ -99,10 +100,9 @@ function DatedGrid({week,editor,loading,editable,changeWeek,reload,weekendEvents
  const token=week.timelineId;const context={userId:null,scope:null,periods:projection.periods,recurring:[],recurringReady:true,recurringScopeKey:token,loadedRecurringScopeKey:token,dated:{weekStartDate:week.weekStartDate,sessions:projection.sessions,roomAssignmentsLoaded:true},draftRooms:{rooms:[],loaded:true,loading:false,error:'',reload(){}},isLoading:loading,isSaving:false,error:'',revision:week.revision,unsaved:false};
  useEffect(()=>{close();focusAfterRefresh.current=null;},[week.weekStartDate]);
 
- return <section ref={root} tabIndex={-1} aria-label="Dated timetable" aria-busy={loading}>
- {loading&&<p role="status">Loading timetable…</p>}
+ return <section ref={root} tabIndex={-1} aria-label="Dated timetable">
  <AcademicYearContextValue value={{selectedAcademicYearId:week.academicYearId,academicYear:{id:week.academicYearId,startDate:week.horizonStart,endDate:week.horizonEnd,holidays:[]},isLoading:false}}><TimetableLayoutContextValue value={{layout,dayLabels:['Mon','Tue','Wed','Thu','Fri'],rowSegments:projection.rowSegments,isLoading:false,isSaving:false,error:''}}><ClassContextValue value={{authoritativeEntries:projection.entries,roomScope:null,isLoading:false,error:''}}><TimetableSessionContextValue value={context}>
- <div className="projects-grid"><ProjectCard project={timetableProject} enableEditing={false} showAssignedRooms weekendEventsUserId={weekendEventsUserId} weekMode="date" previewDays={week.days} datedLessonView={{initialWeek:week.weekStartDate,today:week.today,weekLabel:week.cadence===2?(week.weekCode===0?'Week A':'Week B'):null,onWeekChange:changeWeek,onOpen:open}}/></div>
+ <div className="projects-grid"><ProjectCard project={timetableProject} enableEditing={false} showAssignedRooms weekendEventsUserId={weekendEventsUserId} weekMode="date" previewDays={week.days} datedLessonView={{loading,requestedWeek,initialWeek:week.weekStartDate,today:week.today,weekLabel:week.cadence===2?(week.weekCode===0?'Week A':'Week B'):null,onWeekChange:changeWeek,onOpen:open}}/></div>
  </TimetableSessionContextValue></ClassContextValue></TimetableLayoutContextValue></AcademicYearContextValue>
  {week.lessons.some(l=>l.cancelled)&&<section className="container"><h2>Cancelled lessons</h2>{week.lessons.filter(l=>l.cancelled).map(l=><p key={l.id}><button data-occurrence-id={l.id} className="settings-save" onClick={()=>open(l.id)}>{l.className} · {l.date} · {l.periodLabel} — Cancelled</button></p>)}</section>}
  {!opened&&s.busy&&<p className="container" role="status">{s.progress||'Saving lesson…'}</p>}

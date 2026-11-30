@@ -1,0 +1,37 @@
+.loading-spinner {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ flex: 0 0 20px;
+ width: 20px;
+ height: 20px;
+ vertical-align: middle;
+}
+.loading-spinner__icon {
+ display: block;
+ width: 16px;
+ height: 16px;
+ border: 2px solid currentColor;
+ border-inline-end-color: transparent;
+ border-radius: 50%;
+ animation: plannix-loading-spin .8s linear infinite;
+}
+.loading-spinner[data-visible="false"] .loading-spinner__icon {
+ visibility: hidden;
+ animation: none;
+}
+.loading-spinner__status {
+ position: absolute;
+ width: 1px;
+ height: 1px;
+ padding: 0;
+ margin: -1px;
+ overflow: hidden;
+ clip: rect(0, 0, 0, 0);
+ white-space: nowrap;
+ border: 0;
+}
+@keyframes plannix-loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+ .loading-spinner__icon { animation: none; }
+}

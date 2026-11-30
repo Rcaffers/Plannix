@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import LoadingSpinner from './LoadingSpinner';
 import { useAcademicYear } from '../context/AcademicYearContext';
 import { useClasses } from '../context/ClassContext';
 import { useTimetableLayout } from '../context/TimetableLayoutContext';
@@ -172,6 +173,7 @@ export default function ProjectCard({
   readOnlyPreview = false,
   datedLessonView = null,
   onDisplayedWeekChange = null,
+  weekLoading = false,
 }) {
   const { layout, dayLabels, rowSegments, isLoading: layoutLoading, isSaving: layoutSaving, error: layoutError } = useTimetableLayout();
   const { academicYear, selectedAcademicYearId, isLoading: academicYearLoading } = useAcademicYear();
@@ -196,7 +198,13 @@ export default function ProjectCard({
     return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
   }, [dayLabels, isTwoWeekCycle, previewDays]);
   const dayCount = displayDayLabels.length;
-  const [weekStartDate, setWeekStartDate] = useState(() => startOfWeek(datedLessonView?.initialWeek ? pickerDate(datedLessonView.initialWeek) : new Date()));
+  const [navigationWeekStart, setWeekStartDate] = useState(() => startOfWeek((datedLessonView?.requestedWeek||datedLessonView?.initialWeek) ? pickerDate(datedLessonView.requestedWeek||datedLessonView.initialWeek) : new Date()));
+  // Navigation requests can run ahead; the visible week only advances with the
+  // confirmed lesson document. Keep dates, frozen labels and rows together.
+  const committedWeekStart = useMemo(() => datedLessonView?.initialWeek
+    ? startOfWeek(pickerDate(datedLessonView.initialWeek)) : null, [datedLessonView?.initialWeek]);
+  const weekStartDate = committedWeekStart || navigationWeekStart;
+  const timetableBusy = Boolean(weekLoading || datedLessonView?.loading || classesLoading || layoutLoading || sessionState.isLoading);
   const catalogueScope = roomDisplay && roomScope ? {...roomScope,key:`${roomScope.key}:${formatDateKeyPart(weekStartDate)}`} : roomScope;
   const liveRooms = useRooms(catalogueScope, !sessionState.draftRooms && roomConsumer && !!roomScope?.userId && (roomControls || !!sessionState.scope));
   const rooms = sessionState.draftRooms || liveRooms;
@@ -220,7 +228,7 @@ export default function ProjectCard({
     }
     setWeekStartDate((cur) => clampWeekStartForDateMode(cur, timetableMondayBounds));
   }, [weekMode, timetableMondayBounds]);
-  useEffect(() => { (datedLessonView?.onWeekChange || onDisplayedWeekChange)?.(formatDateKeyPart(weekStartDate)); }, [weekStartDate, datedLessonView?.onWeekChange, onDisplayedWeekChange]);
+  useEffect(() => { (datedLessonView?.onWeekChange || onDisplayedWeekChange)?.(formatDateKeyPart(navigationWeekStart)); }, [navigationWeekStart, datedLessonView?.onWeekChange, onDisplayedWeekChange]);
   const isoWeekNumber = useMemo(() => getIsoWeekNumber(weekStartDate), [weekStartDate]);
   const repeatingWeekKey = useMemo(() => {
     if (layout.cycle !== TIMETABLE_CYCLE.TWO_WEEK) return 'cycle-1';
@@ -275,6 +283,18 @@ export default function ProjectCard({
   const navigationDayCount = weekMode === 'date' && showWeekendEvents ? 7 : dayCount;
   const [compactDayIndex, setCompactDayIndex] = useState(0);
   const compactDayBootstrappedRef = useRef(false);
+  const pendingCompactDay = useRef(null);
+  const showCompactDay = (monday,index) => {
+    if(datedLessonView && formatDateKeyPart(monday)!==formatDateKeyPart(weekStartDate)) {
+      pendingCompactDay.current={week:formatDateKeyPart(monday),index};
+    } else {pendingCompactDay.current=null;setCompactDayIndex(index);}
+  };
+  useLayoutEffect(()=>{
+    const pending=pendingCompactDay.current;
+    if(pending?.week===formatDateKeyPart(weekStartDate)) {
+      pendingCompactDay.current=null;setCompactDayIndex(pending.index);
+    }
+  },[weekStartDate]);
   const weekStartRef = useRef(weekStartDate);
   const dayCountRef = useRef(dayCount);
   weekStartRef.current = weekStartDate;
@@ -394,9 +414,9 @@ export default function ProjectCard({
   useLayoutEffect(() => { if (roomDisplay) closeLessonModal(); }, [roomDisplay, sessionState.recurringScopeKey, displayedDateKey]);
   const canRestoreDisplayedWeek = weekMode === 'date' && !sessionState.isLoading && !sessionState.isSaving
     && activeCollection?.weekStartDate === target?.weekStartDate;
-  const sessions = useMemo(() => (activeCollection?.sessions || []).map((session, index) =>
+  const sessions = useMemo(() => (weekMode==='date'&&!datedLessonView&&activeCollection?.weekStartDate!==displayedDateKey?[]:activeCollection?.sessions || []).map((session, index) =>
     sessionToDisplay(session, periodIndexById, classNameById, `temporary-${index}`)).filter(Boolean),
-  [activeCollection?.sessions, periodIndexById, classNameById]);
+  [activeCollection?.sessions, activeCollection?.weekStartDate, displayedDateKey, datedLessonView, weekMode, periodIndexById, classNameById]);
 
   useEffect(() => {
     if (weekMode === 'date' && sessionState.scope && sessionState.recurringReady)
@@ -638,30 +658,33 @@ export default function ProjectCard({
       setCompactDayIndex((index) => (index + delta + dayCount) % dayCount);
       return;
     }
-    const nextIndex = compactDayIndex + delta;
+    const baseWeek=pendingCompactDay.current?pickerDate(pendingCompactDay.current.week):navigationWeekStart;
+    const nextIndex = (pendingCompactDay.current?.index ?? compactDayIndex) + delta;
     if (nextIndex < 0) {
       moveWeek(-1);
-      setCompactDayIndex(navigationDayCount - 1);
+      const monday=new Date(baseWeek);monday.setDate(monday.getDate()-7);
+      showCompactDay(clampWeekStartForDateMode(monday,timetableMondayBounds),navigationDayCount-1);
       return;
     }
     if (nextIndex >= navigationDayCount) {
       moveWeek(1);
-      setCompactDayIndex(0);
+      const monday=new Date(baseWeek);monday.setDate(monday.getDate()+7);
+      showCompactDay(clampWeekStartForDateMode(monday,timetableMondayBounds),0);
       return;
     }
-    setCompactDayIndex(nextIndex);
+    showCompactDay(baseWeek,nextIndex);
   }
 
   function jumpToToday() {
     if (window.__plannixConfirmSessionDiscard?.() === false) return;
-    let monday = startOfWeek(new Date());
+    let monday = startOfWeek(datedLessonView?.today?pickerDate(datedLessonView.today):new Date());
     if (weekMode === 'date') {
       monday = clampWeekStartForDateMode(monday, timetableMondayBounds);
     }
     setWeekStartDate(monday);
     const idx = getCompactBootstrapDayIndex({ weekStartDate: monday, dayCount, weekMode });
     const maxIdx = Math.max(0, dayCount - 1);
-    setCompactDayIndex(Math.min(maxIdx, Math.max(0, idx)));
+    showCompactDay(monday,Math.min(maxIdx, Math.max(0, idx)));
     if (isSingleDayTimetable) {
       compactDayBootstrappedRef.current = true;
     }
@@ -686,7 +709,7 @@ export default function ProjectCard({
     let idx = diffDays;
     if (idx < 0) idx = 0;
     if (idx >= navigationDayCount) idx = navigationDayCount - 1;
-    setCompactDayIndex(idx);
+    showCompactDay(monday,idx);
     compactDayBootstrappedRef.current = true;
   }
 
@@ -1063,7 +1086,7 @@ export default function ProjectCard({
         {classesError ? <p className="classes-hint classes-hint--error" role="alert">{classesError}</p> : null}
 
         <p className="timetable-announcement timetable-save-status visually-hidden" role="status" aria-live="polite" aria-atomic="true">
-          {classesLoading || layoutLoading || sessionState.isLoading ? 'Loading timetable…' : layoutSaving || sessionState.isSaving ? 'Saving…' : sessionState.saved ? 'Saved' : ''}
+          {classesLoading || layoutLoading || sessionState.isLoading ? (weekMode==='date'?'':'Loading timetable…') : layoutSaving || sessionState.isSaving ? 'Saving…' : sessionState.saved ? 'Saved' : ''}
         </p>
         {sessionState.error ? <p className="classes-hint classes-hint--error" role="alert">{sessionState.error}</p> : null}
         {sessionState.conflict ? <p className="classes-hint classes-hint--error">The timetable changed elsewhere. Reload before retrying.</p> : null}
@@ -1085,7 +1108,7 @@ export default function ProjectCard({
                   >
                     ←
                   </button>
-                  <p className="schedule-day-label">{visibleDayTitle}</p>
+                  <p className="schedule-day-label"><span className="schedule-day-label-text" aria-live={datedLessonView?"polite":undefined}>{visibleDayTitle}</span>{weekMode==='date'&&<LoadingSpinner active={timetableBusy} label="Loading timetable week…"/>}</p>
                   <button
                     type="button"
                     className="schedule-day-arrow"
@@ -1125,7 +1148,7 @@ export default function ProjectCard({
                 >
                   ←
                 </button>
-                <span className="schedule-week-label">Week commencing {weekCommencingLabel}</span>
+                <span className="schedule-week-label schedule-week-label--loading-slot"><span className="schedule-week-label-text" aria-live={datedLessonView?"polite":undefined}>Week commencing {weekCommencingLabel}</span><LoadingSpinner active={timetableBusy} label="Loading timetable week…"/></span>
                 <button
                   type="button"
                   className="schedule-week-today"
@@ -1198,7 +1221,7 @@ export default function ProjectCard({
           </div> : null}
           <p className={`class-placement-status${placement.statusIsError ? ' classes-hint--error' : ' timetable-announcement visually-hidden'}`} role="status" aria-live="polite" aria-atomic="true">{placement.status}</p>
         </> : null}
-        <div className="schedule-dynamic" style={scheduleVars}>
+        <div className="schedule-dynamic" style={scheduleVars} aria-busy={timetableBusy}>
           <div className={`schedule-scroll${isSingleDayTimetable ? ' schedule-scroll--single-day' : ''}`}
             tabIndex={enableClassPlacement && !isSingleDayTimetable ? 0 : undefined}
             aria-label={enableClassPlacement && !isSingleDayTimetable ? 'Timetable days; scroll horizontally to see all weekdays' : undefined}>

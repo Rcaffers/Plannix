@@ -11,6 +11,10 @@ const directory = await mkdtemp(path.join(tmpdir(), 'plannix-responsive-browser-
 let chrome; let socket;
 try {
   await build({ plugins: [{ name: 'session-provider-boundaries', enforce: 'pre', resolveId(source, importer) {
+    // This legacy harness tests ProjectCard and the real page's spacing, not
+    // publication discovery. The dated page now needs real scope providers;
+    // keep its data boundary synthetic while retaining its actual wrapper.
+    if(importer?.endsWith('/pages/Timetable.jsx')&&source==='../components/DatedTimetable')return '\0responsive-page-grid';
     if (importer?.endsWith('/ProjectCard.jsx') &&
         ['../context/AcademicYearContext', '../context/ClassContext', '../context/TimetableLayoutContext', '../context/TimetableSessionContext'].includes(source)) {
       return path.resolve('src/components/ProjectCard.responsive-browser-test.jsx');
@@ -18,6 +22,8 @@ try {
     if (importer?.endsWith('/TimetableEvents.jsx') && source === '../utils/eventApi.js') {
       return path.resolve('src/components/ProjectCard.responsive-browser-test.jsx');
     }
+  }, load(id) {
+    if(id==='\0responsive-page-grid')return `import React from 'react';import ProjectCard from ${JSON.stringify(path.resolve('src/components/ProjectCard.jsx'))};export default function Fixture(){return React.createElement(ProjectCard,{project:{title:'Weekly Timetable'},enableEditing:false,weekMode:'date'});}`;
   } }], configFile: false, logLevel: 'error', define: { 'process.env.NODE_ENV': '"production"' }, esbuild: { jsx: 'automatic' },
     build: { outDir: directory, emptyOutDir: false, lib: {
       entry: 'src/components/ProjectCard.responsive-browser-test.jsx', formats: ['iife'], name: 'SessionProviderTest', fileName: () => 'test.js', cssFileName: 'test',

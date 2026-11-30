@@ -1125,3 +1125,13 @@
 .lesson-card--dated { justify-content: flex-start; }
 .lesson-card--dated .session-lesson-title { margin-top: 0; padding-top: 0; min-width: 0; overflow-wrap: anywhere; }
 .lesson-card--dated .session-lesson-notes { display: block; padding-top: 0; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; overflow-wrap: anywhere; }
+
+.schedule-week-label--loading-slot, .schedule-day-label {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ gap: 6px;
+}
+.schedule-day-label-text { min-width: 0; }
+.schedule-week-label--loading-slot > .schedule-week-label-text,
+.schedule-day-label > .schedule-day-label-text { opacity: 1; }
