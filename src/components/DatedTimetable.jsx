@@ -74,6 +74,7 @@ function DatedGrid({week,editor,loading,requestedWeek,editable,changeWeek,reload
  const projection=useMemo(()=>projectDatedWeek(week),[week]);const [opened,setOpened]=useState(null);
  const root=useRef(null),opening=useRef(0),openedRef=useRef(null),focusAfterRefresh=useRef(null);
  const s=useSyncExternalStore(editor.subscribe,editor.getSnapshot);
+ const saveSuccess=s.message==='Saved'||s.message==='No changes to save.';
  const lessonButton=id=>[...(root.current?.querySelectorAll('button[data-occurrence-id]')||[])].find(button=>button.dataset.occurrenceId===id);
  const close=()=>{openedRef.current=null;setOpened(null);};
  const open=id=>{focusAfterRefresh.current=null;const next={id,ticket:++opening.current,button:lessonButton(id)};openedRef.current=next;setOpened(next);};
@@ -106,7 +107,8 @@ function DatedGrid({week,editor,loading,requestedWeek,editable,changeWeek,reload
  </TimetableSessionContextValue></ClassContextValue></TimetableLayoutContextValue></AcademicYearContextValue>
  {week.lessons.some(l=>l.cancelled)&&<section className="container"><h2>Cancelled lessons</h2>{week.lessons.filter(l=>l.cancelled).map(l=><p key={l.id}><button data-occurrence-id={l.id} className="settings-save" onClick={()=>open(l.id)}>{l.className} · {l.date} · {l.periodLabel} — Cancelled</button></p>)}</section>}
  {!opened&&s.busy&&<p className="container" role="status">{s.progress||'Saving lesson…'}</p>}
- {!opened&&s.message&&<p className="container" role="status">{s.message}</p>}
+ <p className="visually-hidden dated-save-announcement" role="status" aria-live="polite" aria-atomic="true">{!opened&&saveSuccess?s.message:''}</p>
+ {!opened&&s.message&&!saveSuccess&&<p className="container" role="status">{s.message}</p>}
  {Object.keys(s.drafts).length>0&&<p className="container" role="status">Unsaved lesson edits are kept in this browser tab. Reopen the lesson to continue.</p>}
  {s.pending&&!opened&&<div className="container"><p role="alert">We couldn’t confirm whether your lesson was saved.</p><button className="settings-save" disabled={s.busy} onClick={async()=>{const id=editor.getSnapshot().pending?.occurrenceId;if(await editor.status())confirmed(id,null);}}>Check saving status</button>{s.error&&<p role="alert">{s.error}</p>}</div>}
  {lesson&&<LessonDetails key={opened.ticket} {...{week,lesson,editor,editable,reload}} returnFocus={opened.button} onConfirmed={id=>confirmed(id,opened.ticket)} onClose={close}/>}
