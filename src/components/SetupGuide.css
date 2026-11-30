@@ -44,3 +44,11 @@
   .setup-guide-footer { flex-direction: column; }
   .setup-guide-action { width: 100%; }
 }
+
+/* Match the standard .section separation; gap belongs to the parent, not
+   either card, so their container edges and internal padding stay unchanged. */
+.setup-entry-stack { display: grid; gap: 48px; }
+.setup-entry-card { min-width: 0; }
+.setup-entry-prompt { margin: 0; line-height: 1.5; }
+
+.container.published-planning-notice { margin-bottom: 18px; line-height: 1.5; }

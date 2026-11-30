@@ -1,6 +1,7 @@
 import DatedLessonActions,{DatedPlanningArrows} from './DatedLessonActions';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import ProjectGrid from './ProjectGrid';
+import EmptyTimetable from './EmptyTimetable';
 import ProjectCard from './ProjectCard';
 import {timetableProject} from '../utils/projectsData';
 import {createDefaultLayoutDraft} from '../utils/timetableLayoutPersistence';
@@ -9,7 +10,7 @@ import {ClassContextValue} from '../context/ClassContext';
 import {TimetableSessionContextValue} from '../context/TimetableSessionContext';
 import {AcademicYearContextValue,useAcademicYear} from '../context/AcademicYearContext';
 import {plannerApi} from '../utils/plannerApi';
-import {mondayOf,ukToday,validateLessonWeek,projectDatedWeek} from '../utils/datedTimetable';
+import {mondayOf,ukToday,validateLessonWeek,projectDatedWeek,automaticPublishedTimeline} from '../utils/datedTimetable';
 import {getDatedLessonEditor} from '../utils/datedLessonEditor';
 // A stable accessor lets recovery resume if browser storage becomes available
 // without changing the scope's in-memory model or losing its pending request.
@@ -20,11 +21,13 @@ const localStorageForLessons=()=>browserLessonStorage;
 export default function DatedTimetable({userId,organisationId,api=plannerApi,previewTimeline=null,initialWeek=null}) {
  const year=useAcademicYear();const academicYearId=year.selectedAcademicYearId;
  const today=ukToday();const chosen=initialWeek||mondayOf(year.academicYear?.startDate&&today<year.academicYear.startDate?year.academicYear.startDate:year.academicYear?.endDate&&today>year.academicYear.endDate?year.academicYear.endDate:today);
+ if(!academicYearId)return year.error?<p className="container" role="alert">{year.error}</p>:<EmptyTimetable userId={userId} loading={year.isLoading} needsYear={!year.academicYears?.length}/>;
  // Changing account/year destroys visible state synchronously, while recovery
  // stays under its original verified account/org/year/timeline/occurrence scope.
  return <DatedTimetableScope key={JSON.stringify([userId,organisationId,academicYearId,previewTimeline])} {...{userId,organisationId,academicYearId,api,previewTimeline,initialWeek:chosen}}/>;
 }
 function DatedTimetableScope({userId,organisationId,academicYearId,api,previewTimeline,initialWeek}) {
+ const [readTimeline,setReadTimeline]=useState(previewTimeline),[plannedStart,setPlannedStart]=useState(null);
  const [weekStart,setWeekStart]=useState(initialWeek||mondayOf(ukToday()));
  const [week,setWeek]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[retry,setRetry]=useState(0),[editable,setEditable]=useState(false),[editingError,setEditingError]=useState('');
  const scope=useMemo(()=>({userId,organisationId,academicYearId}),[userId,organisationId,academicYearId]);
@@ -32,22 +35,39 @@ function DatedTimetableScope({userId,organisationId,academicYearId,api,previewTi
   setLoading(true);setError('');setEditingError('');
   (async()=>{
    const raw=await api(scope,'/api/planner/lessons/week?'+new URLSearchParams({academicYearId,weekStartDate:weekStart,...(previewTimeline?{timelineId:previewTimeline}:{})}));
-   const doc=validateLessonWeek(raw,{...scope,previewTimeline:!!previewTimeline},weekStart);
+   let doc=validateLessonWeek(raw,{...scope,previewTimeline:!!previewTimeline,timelineId:previewTimeline},weekStart);
+   if(previewTimeline&&doc.state!=='ready')throw Error('The published timetable is unavailable. Reload before continuing.');
    if(doc.organisationId&&doc.organisationId!==organisationId)throw Error('The timetable scope changed. Reload before continuing.');
-   let authorized=false;let editFailure='';
-   if(doc.state==='ready'){try{await api(scope,'/api/planner/workspace?'+new URLSearchParams({academicYearId}));authorized=true;}catch(e){if(e.status!==403)editFailure='Lesson editing is unavailable. Reload to check access again. Your timetable is still available.';}}
-   if(current){setWeek(doc);setEditable(authorized);setEditingError(editFailure);}
+   let authorized=false,editFailure='',workspace=null,explicit=previewTimeline;
+   try{workspace=await api(scope,'/api/planner/workspace?'+new URLSearchParams({academicYearId}));
+    automaticPublishedTimeline(workspace,scope,doc);authorized=true;
+   }catch(e){
+    workspace=null;
+    if(['not_activated','scheduled'].includes(doc.state)&&e.status!==403)throw e;
+    if(e.status!==403)editFailure='Lesson editing is unavailable. Reload to check access again. Your timetable is still available.';
+   }
+   if(workspace&&!previewTimeline){
+    const target=automaticPublishedTimeline(workspace,scope,doc);
+    if(target){explicit=target.id;
+     const published=await api(scope,'/api/planner/lessons/week?'+new URLSearchParams({academicYearId,weekStartDate:weekStart,timelineId:explicit}));
+     doc=validateLessonWeek(published,{...scope,previewTimeline:true,timelineId:explicit},weekStart);
+     if(doc.state!=='ready')throw Error('The published timetable is unavailable. Reload before continuing.');
+    }
+   }
+   if(current){setWeek(doc);setReadTimeline(explicit);setEditable(authorized);setEditingError(editFailure);setPlannedStart(workspace?.selection?.state==='scheduled'?workspace.selection.cutoverDate:null);}
+
   })().catch(e=>{if(current)setError(e.message||'Could not load the dated timetable.');}).finally(()=>{if(current)setLoading(false);});
   return()=>{current=false;};
  },[scope,api,previewTimeline,weekStart,retry,userId,academicYearId,organisationId]);
  const changeWeek=useCallback(value=>setWeekStart(value),[]);
  const reload=useCallback(()=>setRetry(v=>v+1),[]);
- const editor=useMemo(()=>week?.timelineId?getDatedLessonEditor({scope:{...scope,timelineId:week.timelineId,previewTimeline:!!previewTimeline},api,storage:localStorageForLessons()}):null,[scope,week?.timelineId,api,previewTimeline]);
- if(!academicYearId)return <p role="status">Select an academic year to see your timetable.</p>;
+ const editor=useMemo(()=>week?.timelineId?getDatedLessonEditor({scope:{...scope,timelineId:week.timelineId,previewTimeline:!!readTimeline},api,storage:localStorageForLessons()}):null,[scope,week?.timelineId,api,readTimeline]);
+
  if(error)return <section className="settings-page container"><p role="alert">{error}</p><p>Your lesson edits are kept in local recovery. Reload the timetable before continuing.</p><button className="settings-save" onClick={reload}>Reload timetable</button></section>;
  if(!week)return <p role="status">Loading timetable…</p>;
  if(['not_activated','scheduled'].includes(week.state))return <ProjectGrid projectCardProps={{enableEditing:false,showAssignedRooms:true,weekMode:'date',weekendEventsUserId:userId,onDisplayedWeekChange:changeWeek}}/>;
- return <>{editingError&&<div className="container"><p role="alert">{editingError}</p><button className="settings-save" onClick={reload}>Reload editing access</button></div>}<DatedGrid {...{week,editor,loading,editable,changeWeek,reload}} weekendEventsUserId={previewTimeline?null:userId}/></>;
+ return <>{plannedStart&&<p className="container published-planning-notice">Planner goes live on {plannedStart}. You can plan published lessons now.</p>}{editingError&&<div className="container"><p role="alert">{editingError}</p><button className="settings-save" onClick={reload}>Reload editing access</button></div>}<DatedGrid {...{week,editor,loading,editable,changeWeek,reload}} weekendEventsUserId={previewTimeline?null:userId}/></>;
+
 }
 function DatedGrid({week,editor,loading,editable,changeWeek,reload,weekendEventsUserId}) {
  const projection=useMemo(()=>projectDatedWeek(week),[week]);const [opened,setOpened]=useState(null);

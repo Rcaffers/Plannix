@@ -35,7 +35,7 @@ export function useSetupCompletion() {
     yearSelected: Boolean(year.selectedAcademicYearId && year.academicYears.some(item => item.id === year.selectedAcademicYearId)) };
 }
 
-export default function SetupGuide({ userId, stepId, children, draftMode = false }) {
+export default function SetupGuide({ userId, stepId, children, draftMode = false, entryPrompt = false }) {
   const originalStep = [...SETUP_STEPS, ...PAGE_GUIDES].find(item => item.id === stepId);
   const step = draftMode && originalStep ? {...originalStep,...(stepId==='placements'?{next:'/classes/input',save:originalStep.save+' For your first timetable, choose Finish timetable setup. For an existing timetable, choose Apply timetable changes. In When should these changes start?, choose Preview changes, review the date and all pending Settings, class, room and holiday changes, resolve any required lesson-plan decisions, then use the matching final action.'}:{})} : originalStep;
   const key = setupGuideKey(userId, stepId);
@@ -79,12 +79,13 @@ export default function SetupGuide({ userId, stepId, children, draftMode = false
   const preference = setupGuidancePreference(userId, stepId);
   const completed = step?.optional ? optional.key === key && optional.saved === true : completion[stepId];
   const checkingOptional = Boolean(step?.optional && (optional.key !== key || optional.saved === 'loading'));
-  const visible = preference === 'shown' || (!checkingOptional && !completed && preference === null);
+  const visible = preference === 'shown' || (!entryPrompt && !checkingOptional && !completed && preference === null);
   const reopen = preference === 'dismissed' || (!checkingOptional && !completed && preference === 'hidden');
   const changeVisibility = next => setSetupGuidanceVisible(userId, stepId, next);
   if (!step) return children;
-  return <>
-    {visible || reopen ? <div className="container settings-inner settings-inner--wide setup-guide-wrap">
+  const content = <>
+    {entryPrompt && <section className="container settings-timetable-form setup-entry-card" aria-label="Welcome to Plannix"><p className="setup-entry-prompt">New to Plannix? Use the setup checklist to set up your timetable.</p><div><Link className="settings-reset settings-reset-link" to="/setup">Setup checklist</Link></div></section>}
+    {!entryPrompt && (visible || reopen) ? <div className="container settings-inner settings-inner--wide setup-guide-wrap">
       {visible ? <aside className="setup-guide" aria-label="Setup guidance">
         <div className="setup-guide-heading">
           <p className="setup-guide-title">{step.title}{step.optional ? ' · Optional' : ''}</p>
@@ -108,4 +109,5 @@ export default function SetupGuide({ userId, stepId, children, draftMode = false
     </div> : null}
     {children}
   </>;
+  return entryPrompt ? <div className="setup-entry-stack">{content}</div> : content;
 }

@@ -1,0 +1,18 @@
+// Loopback-only synthetic transport for the shipped App and providers. No database.
+import {createServer} from 'vite';
+import {fileURLToPath} from 'node:url';
+import react from '@vitejs/plugin-react';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const virtual={
+ auth:`const user={id:'ee000000-0000-4000-8000-000000000001',organisationId:'ee000000-0000-4000-8000-000000000002',name:'Synthetic Teacher',email:'teacher@example.test'};let listener;export const privateRouteState=({isAuthLoading,user})=>isAuthLoading?'loading':user?'private':'public';export function createSupabaseAuthController(){return {subscribe(l){listener=l;return()=>{}},async restoreSession(){await new Promise(r=>setTimeout(r,200));return sessionStorage.getItem('empty-preview-login')||!new URLSearchParams(location.search).has('signedOut')?user:null},async login(){sessionStorage.setItem('empty-preview-login','yes');listener?.onUser(user);return user},async logout(){sessionStorage.removeItem('empty-preview-login');listener?.onSignedOut();return true}}}`,
+ year:`export async function fetchAcademicYears(){window.__emptyReads=(window.__emptyReads||0)+1;await new Promise(r=>setTimeout(r,900));if(new URLSearchParams(location.search).has('yearError'))throw Error('Synthetic academic-year read failure');return {academicYears:[]}}export async function fetchAcademicYearPlan(){throw Error('No synthetic year exists')}export async function saveAcademicYearPlan(){throw Error('Saving is disabled in this local preview')}`,
+ membership:`export async function loadOrganisationMemberships(){return []}`,
+ push:`export async function reconcilePushAccount(){} export async function beginPushSignOut(){} export async function disableCurrentDevice(){}`,
+ holidays:`export async function fetchHolidayCountries(){return []}export async function fetchPublicHolidays(){return []}export async function resolveCountryFromCoordinates(){return null}`
+};
+const server=await createServer({root,configFile:false,plugins:[react(),{name:'local-first-login-fixtures',enforce:'pre',resolveId(source,importer){
+ if(importer?.endsWith('/App.jsx')){if(source==='./utils/supabaseAuthController')return '\0empty:auth';if(source==='./utils/organisationMemberships')return '\0empty:membership';if(source==='./utils/pushNotifications')return '\0empty:push';}
+ if(importer?.endsWith('/context/AcademicYearContext.jsx')&&source==='../utils/api')return '\0empty:year';
+ if(importer?.endsWith('/pages/AcademicYear.jsx')&&source==='../utils/api')return '\0empty:holidays';
+ },load(id){if(id.startsWith('\0empty:'))return virtual[id.slice(7)]},transformIndexHtml(html){return html.replace('<head>',`<head><script>window.__oldMessageSeen=false;window.__emptyMutations=[];new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)if(n.textContent?.includes('Select an academic year to see your timetable.'))window.__oldMessageSeen=true}).observe(document.documentElement,{childList:true,subtree:true});window.fetch=async (...args)=>{window.__emptyMutations.push(String(args[0]));throw Error('Network disabled in synthetic preview')};</script>`).replace('<body>', '<body><aside style="padding:8px;background:#ffefbe;text-align:center">Local synthetic preview · no saved years or lessons · notifications disabled · no production connection</aside>') }}],define:{'import.meta.env.VITE_PLANNIX_AUTH_MODE':JSON.stringify('bearer')},server:{host:'127.0.0.1',port:0}});
+await server.listen();console.log('PREVIEW='+server.resolvedUrls.local[0]);for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{await server.close();process.exit(0)});

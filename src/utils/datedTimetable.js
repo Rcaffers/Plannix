@@ -6,6 +6,7 @@ export function validateLessonWeek(doc, scope, monday) {
  if(doc?.contractVersion!==3 || doc.academicYearId!==scope.academicYearId || doc.weekStartDate!==monday || (doc.organisationId&&doc.organisationId!==scope.organisationId) || !Array.isArray(doc.lessons))throw Error('Complete lesson data is unavailable.');
  if(['not_activated','scheduled'].includes(doc.state) && doc.active===false && doc.lessons.length===0)return doc;
  if((!scope.previewTimeline&&doc.active!==true)||doc.state!=='ready'||doc.complete!==true||!doc.timelineId||doc.weekStartDate!==monday||!Array.isArray(doc.days)||doc.days.length!==5||![0,1].includes(doc.weekCode)||![1,2].includes(doc.cadence))throw Error('Complete dated timetable data is unavailable.');
+ if(scope.previewTimeline&&scope.timelineId&&doc.timelineId!==scope.timelineId)throw Error('The published timetable changed. Reload before continuing.');
  const ids=new Set();for(const l of doc.lessons){if(ids.has(l.id)||!l.id||!l.expected||!Array.isArray(l.resources)||l.date<monday||l.date>addDays(monday,6))throw Error('Complete lesson data is unavailable.');ids.add(l.id);}
  return doc;
 }
@@ -36,4 +37,27 @@ export function contentCommand(week, lesson, draft) {
  const planChanged=draft.title!==(lesson.title||'')||draft.notes!==(lesson.notes||'');
  if(!planChanged&&!resources.length)return null;
  return {action:'content',occurrenceId:lesson.id,expected:lesson.expected,expectedTimelineRevision:week.revision,expectedSelectionRevision:week.selectionRevision??null,...(planChanged?{plan:{title:draft.title,notes:draft.notes}}:{}),...(resources.length?{resources}:{})};
+}
+
+// Workspace discovery is personal-owner authorized by SQL. It never arms a
+// selector; a scheduled selection must resolve to that exact published timeline.
+export function publishedPlanningTargets(workspace,scope,week) {
+ if(workspace?.academicYearId!==scope.academicYearId||workspace.organisationId!==scope.organisationId||!Array.isArray(workspace.timelines))throw Error('The planner scope changed.');
+ if(workspace.timelines.some(t=>!t||typeof t.id!=='string'||!t.id||!Object.hasOwn(t,'firstEffective')||(t.firstEffective!==null&&!/^\d{4}-\d{2}-\d{2}$/.test(t.firstEffective))))throw Error('Complete published timetable data is unavailable.');
+ if(!Object.hasOwn(workspace,'selection')||(workspace.selection!==null&&(!workspace.selection.timelineId||!['unselected','scheduled','effective'].includes(workspace.selection.state))))throw Error('Complete timetable selection data is unavailable.');
+ const published=workspace.timelines.filter(t=>t.firstEffective!==null);
+ if(week.state==='scheduled'){
+  const selected=published.find(t=>t.id===workspace.selection?.timelineId);
+  if(workspace.selection?.state!=='scheduled'||workspace.selection.cutoverDate!==week.cutoverDate||!selected)throw Error('The scheduled timetable changed. Reload before continuing.');
+  return [selected];
+ }
+ return week.state==='not_activated'?published:[];
+}
+
+export function automaticPublishedTimeline(workspace,scope,week) {
+ const targets=publishedPlanningTargets(workspace,scope,week);
+ if(targets.length<=1)return targets[0]||null;
+ const selected=targets.find(t=>t.id===workspace.selection?.timelineId);
+ if(selected)return selected;
+ throw Error('More than one published timetable is available. Review the selected timetable before continuing.');
 }
