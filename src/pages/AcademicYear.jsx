@@ -10,13 +10,14 @@ import {
   fetchPublicHolidays,
   resolveCountryFromCoordinates,
 } from '../utils/api';
+import AcademicYearDates from '../components/AcademicYearDates';
 import './Settings.css';
 
-export default function AcademicYear({ userId, draftMode = false, onDraftChange, draftValue, savedDraftHolidays = [] }) {
+export default function AcademicYear({ userId, draftMode = false, onDraftChange, draftValue, savedDraftHolidays = [], onDatesSaved, dateEditBlocked = false }) {
   const newHolidayId = draftMode ? () => crypto.randomUUID() : legacyHolidayId;
   const {
     academicYears, selectedAcademicYearId, academicYear, isLoading, isSaving, error, requestReference,
-    selectAcademicYear, createAcademicYear, saveAcademicYear,
+    selectAcademicYear, createAcademicYear, saveAcademicYear, organisationId, reloadAcademicYear, dateCorrectionsAllowed,
   } = useAcademicYear();
   const [localDraft, setLocalDraft] = useState(academicYear);
   const draft = draftMode && draftValue ? draftValue : localDraft;
@@ -43,7 +44,8 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
   const saveErrorRef = useRef(null);
   const latestDraft = useRef(draft);
   const aiReviewDirtyRef = useRef(false);
-  const onAiReviewDirtyChange = useCallback(value => { aiReviewDirtyRef.current = value; }, []);
+  const [aiReviewDirty, setAiReviewDirty] = useState(false);
+  const onAiReviewDirtyChange = useCallback(value => { aiReviewDirtyRef.current = value; setAiReviewDirty(value); }, []);
   latestDraft.current = draft;
   const importScope = useRef(0);
   const importController = useRef(null);
@@ -428,7 +430,7 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
         {error && requestReference ? <p className="settings-hint">Support reference: <code>{requestReference}</code></p> : null}
 
         <form className="settings-timetable-form" onSubmit={handleSubmit}>
-          <h2 className="settings-section-title">Details</h2>{draftMode && <p className="settings-hint">The academic-year dates are fixed for this prepared timetable.</p>}
+          <h2 className="settings-section-title">Details</h2>
           <div className="settings-field">
             <label htmlFor="academic-year-label">Academic year name (required)</label>
             <input
@@ -442,6 +444,7 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
             <p className="settings-hint">A label for your own reference (not shown on the timetable grid).</p>
           </div>
 
+          {selectedAcademicYearId && dateCorrectionsAllowed ? <AcademicYearDates key={selectedAcademicYearId} scope={{userId,organisationId,academicYearId:selectedAcademicYearId}} plan={academicYear} disabled={isSaving || dateEditBlocked || aiReviewDirty || (!draftMode && hasUnsavedChanges)} onSaved={async r=>{await reloadAcademicYear?.();await onDatesSaved?.(r);}}/> : <>
           <div className="settings-field">
             <label htmlFor="academic-year-start">Start date of academic year (required)</label>
             <input
@@ -458,6 +461,7 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
             <input id="academic-year-end" disabled={draftMode} type="date" value={draft.endDate} onChange={(e) => setDraft((d) => ({ ...d, endDate: e.target.value }))} />
             <p className="settings-hint">The end date is inclusive.</p>
           </div>
+          </>}
 
           <section className="academic-holiday-section" aria-labelledby="school-holidays-heading">
             <h2 id="school-holidays-heading" className="settings-section-title settings-section-title--sub">School holidays and closures</h2>

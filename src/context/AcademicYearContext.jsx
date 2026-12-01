@@ -50,6 +50,7 @@ export function AcademicYearProvider({ children, user }) {
       if (expectedGeneration !== generation.current) return null;
       const plan = normalizeAcademicYear(result.plan);
       setAcademicYear(plan);
+      setAcademicYears(years=>years.map(y=>y.id===plan.id?{id:plan.id,label:plan.label,startDate:plan.startDate,endDate:plan.endDate}:y));
       setSelectedAcademicYearId(plan.id);
       setRequestReference('');
       return plan;
@@ -143,11 +144,13 @@ export function AcademicYearProvider({ children, user }) {
     }
   }, [organisationId, loadYear, user?.id]);
 
+  const reloadAcademicYear = useCallback(()=>loadYear(selectedAcademicYearId),[loadYear,selectedAcademicYearId]);
+
   const value = useMemo(() => ({
-    organisationId, academicYears, selectedAcademicYearId, academicYear, isLoading, isSaving, error, requestReference,
+    reloadAcademicYear, organisationId, academicYears, selectedAcademicYearId, academicYear, isLoading, isSaving, error, requestReference,
     selectAcademicYear, createAcademicYear, saveAcademicYear, clearUserAcademicYear,
     registerAcademicYearChangeGuard,
-  }), [organisationId, academicYears, selectedAcademicYearId, academicYear, isLoading, isSaving, error, requestReference,
+  }), [reloadAcademicYear, organisationId, academicYears, selectedAcademicYearId, academicYear, isLoading, isSaving, error, requestReference,
     selectAcademicYear, createAcademicYear, saveAcademicYear, clearUserAcademicYear,
     registerAcademicYearChangeGuard]);
   return <AcademicYearContext.Provider value={value}>{children}</AcademicYearContext.Provider>;

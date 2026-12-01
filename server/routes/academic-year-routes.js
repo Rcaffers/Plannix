@@ -146,6 +146,25 @@ export function registerAcademicYearRoutes({
   requireAuth = requireSupabaseAuth,
   createRequestClient = (auth) => createRequestSupabaseClient(auth),
 } = {}) {
+  const datesRpc = (method, path, name, keys) => app[method](path, requireAuth, async (req,res,next)=>{
+    res.set('Cache-Control','no-store');
+    try {
+      const b=method==='get'?req.query:req.body;
+      if(!hasOnlyKeys(b,new Set(keys)) || keys.some(k=>!Object.hasOwn(b,k)) || keys.some(k=>['startDate','endDate'].includes(k)?!validDate(b[k]):!validUuid(b[k]))) throw publicError(400,'Invalid academic-year date request.');
+      const input={target_year:b.academicYearId,...(b.startDate?{proposed_start:b.startDate,proposed_end:b.endDate}:{}),...(b.reviewId?{review_id:b.reviewId}:{}),...(b.requestId?{request_id:b.requestId}:{})};
+      const {data,error}=await createRequestClient(req.auth).rpc(name,input);
+      if(error){if(error.code==='42501')throw publicError(403,'Confirmed personal-owner access is required.');
+        if(error.code==='40001')throw publicError(409,'The timetable or saved planning changed. Your proposed dates are kept; review the impact again.');
+        if(['22023','23514','23P01','23505','P1002'].includes(error.code))throw publicError(422,'The proposed dates conflict with saved records or lessons. Your proposed dates are kept; review them again.');
+        throw publicError(503,name==='plannix_preview_year_dates'?'The impact preview could not be completed. Your proposed dates are kept; try Save again.':'The date request could not be confirmed. Keep the original request and check saving status.');}
+      if(!data||data.academicYearId!==b.academicYearId)throw publicError(503,'The date response could not be confirmed.');
+      res.json(data);
+    }catch(error){next(error?.expose?error:publicError(503,'The date request could not be confirmed.'));}
+  });
+  datesRpc('post','/api/academic-year/dates/preview','plannix_preview_year_dates',['academicYearId','startDate','endDate','reviewId']);
+  datesRpc('post','/api/academic-year/dates/commit','plannix_commit_year_dates',['academicYearId','reviewId','requestId']);
+  datesRpc('get','/api/academic-year/dates/status','plannix_year_dates_status',['academicYearId','requestId']);
+
   app.get('/api/academic-years', requireAuth, async (req, res, next) => {
     try {
       validateQuery(req.query, ['organisationId']);

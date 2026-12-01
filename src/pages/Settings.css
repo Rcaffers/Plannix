@@ -482,3 +482,9 @@
     display: none;
   }
 }
+
+/* Keep each date action attached to its own field, including narrow screens. */
+.academic-year-date-row { display:grid; grid-template-columns:minmax(0,220px) 88px; gap:12px; align-items:center; width:100%; max-width:320px; }
+.academic-year-date-row input[type='date'] { box-sizing:border-box; width:100%; min-width:0; max-width:220px; }
+.academic-year-date-row .settings-save { box-sizing:border-box; width:88px; min-height:44px; }
+.academic-year-date-field + .academic-year-date-field { margin-top:22px; }

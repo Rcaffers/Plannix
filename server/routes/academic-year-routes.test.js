@@ -445,3 +445,19 @@ test('an event-stranding year-boundary rejection is actionable without exposing 
     assert.doesNotMatch(JSON.stringify(payload), /raw database detail/);
   } finally { await harness.close(); }
 });
+
+test('date preview, commit and status pass exact scoped contracts without caching',async()=>{
+ for(const [path,method,body,name] of [
+  ['/api/academic-year/dates/preview','POST',{academicYearId,startDate:'2026-09-01',endDate:'2027-08-31',reviewId:holidayId},'plannix_preview_year_dates'],
+  ['/api/academic-year/dates/commit','POST',{academicYearId,reviewId:holidayId,requestId:requestIdValue},'plannix_commit_year_dates'],
+  ['/api/academic-year/dates/status','GET',{academicYearId,requestId:requestIdValue},'plannix_year_dates_status']]){
+  const h=await createHarness({rpcResult:{data:{academicYearId},error:null}});try{
+   const r=await fetch(h.baseUrl+path+(method==='GET'?'?'+new URLSearchParams(body):''),{method,headers:headers(),...(method==='POST'?{body:JSON.stringify(body)}:{})});
+   assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');assert.equal(h.rpcCalls.length,1);assert.equal(h.rpcCalls[0].name,name);assert.equal(h.rpcCalls[0].input.target_year,academicYearId);
+  }finally{await h.close();}
+ }
+});
+test('invalid date and extra scope fail before date RPC; stale and uncertain results stay distinct',async()=>{
+ for(const scenario of [{extra:{startDate:'2026-02-30'},expected:400},{extra:{organisationId},expected:400},{code:'40001',expected:409},{code:'42501',expected:403},{code:'XX000',expected:503}]){
+ const h=await createHarness({rpcResult:{data:null,error:{code:scenario.code}}});try{const r=await fetch(h.baseUrl+'/api/academic-year/dates/preview',{method:'POST',headers:headers(),body:JSON.stringify({academicYearId,startDate:'2026-09-01',endDate:'2027-08-31',reviewId:holidayId,...scenario.extra})});assert.equal(r.status,scenario.expected);assert.equal(h.rpcCalls.length,scenario.extra?0:1);}finally{await h.close();}}
+});
