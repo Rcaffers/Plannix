@@ -13,7 +13,7 @@ import {
 import AcademicYearDates from '../components/AcademicYearDates';
 import './Settings.css';
 
-export default function AcademicYear({ userId, draftMode = false, onDraftChange, draftValue, savedDraftHolidays = [], onDatesSaved, dateEditBlocked = false }) {
+export default function AcademicYear({ userId, draftMode = false, onDraftChange, draftValue, savedDraftHolidays = [], onDatesSaved, dateEditBlocked = false, dateEditBusy = false }) {
   const newHolidayId = draftMode ? () => crypto.randomUUID() : legacyHolidayId;
   const {
     academicYears, selectedAcademicYearId, academicYear, isLoading, isSaving, error, requestReference,
@@ -444,7 +444,7 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
             <p className="settings-hint">A label for your own reference (not shown on the timetable grid).</p>
           </div>
 
-          {selectedAcademicYearId && dateCorrectionsAllowed ? <AcademicYearDates key={selectedAcademicYearId} scope={{userId,organisationId,academicYearId:selectedAcademicYearId}} plan={academicYear} disabled={isSaving || dateEditBlocked || aiReviewDirty || (!draftMode && hasUnsavedChanges)} onSaved={async r=>{await reloadAcademicYear?.();await onDatesSaved?.(r);}}/> : <>
+          {selectedAcademicYearId && dateCorrectionsAllowed ? <AcademicYearDates key={selectedAcademicYearId} scope={{userId,organisationId,academicYearId:selectedAcademicYearId}} plan={academicYear} disabled={isSaving || dateEditBusy} unsavedChanges={dateEditBlocked || aiReviewDirty || (!draftMode && hasUnsavedChanges)} onSaved={async r=>{await reloadAcademicYear?.();await onDatesSaved?.(r);}}/> : <>
           <div className="settings-field">
             <label htmlFor="academic-year-start">Start date of academic year (required)</label>
             <input

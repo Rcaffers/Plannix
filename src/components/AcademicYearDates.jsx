@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useSyncExternalStore} from 'react';
+import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {createYearDateEditor} from '../utils/academicYearDates';
 import {plannerApi} from '../utils/plannerApi';
 import '../pages/PlannerWorkspace.css';
@@ -22,28 +22,30 @@ function Impact({state,model}){
   {state.pending&&<button type="button" className="settings-save" disabled={!!state.busy||state.storageError} onClick={()=>model.status()}>{state.busy==='status'?'Checking saving status…':'Check saving status'}</button>}
  </dialog>;
 }
-export default function AcademicYearDates({scope,plan,onSaved,disabled=false,api=plannerApi}){
+export default function AcademicYearDates({scope,plan,onSaved,disabled=false,unsavedChanges=false,api=plannerApi}){
  const callback=useRef(onSaved);callback.current=onSaved;
  const model=useMemo(()=>createYearDateEditor({scope,plan,api,storage:localStorage(),onSaved:r=>callback.current?.(r)}),[scope.userId,scope.organisationId,scope.academicYearId,api]);
  const s=useSyncExternalStore(model.subscribe,model.getSnapshot);const buttons=useRef({});const focusField=useRef(s.editingField);
  useEffect(()=>{model.resume();return()=>model.dispose();},[model]);
  useEffect(()=>{if(s.editingField)focusField.current=s.editingField;if(focusField.current&&!s.editing&&!s.busy){buttons.current[focusField.current]?.focus();focusField.current=null;}},[s.editingField,s.editing,s.busy]);
  useEffect(()=>{model.syncPlan(plan);},[model,plan.startDate,plan.endDate]);
+ const [blockedEdit,setBlockedEdit]=useState(false);
+ useEffect(()=>{if(!unsavedChanges)setBlockedEdit(false);},[unsavedChanges]);
  const locked=!!s.busy||!!s.pending||s.storageError||disabled;
  return <section aria-label="Academic-year dates">
   <h3>Academic-year dates</h3>
   {[['startDate','academic-year-start','Start date of academic year (required)','start'],['endDate','academic-year-end','End date of academic year (required)','end']].map(([field,id,label,name])=><div className="settings-field academic-year-date-field" key={field}>
    <label htmlFor={id}>{label}</label>
    <div className="academic-year-date-row" data-date-field={field}>
-    <input id={id} type="date" readOnly={s.editingField!==field} disabled={locked} value={s[field]} onChange={e=>model.change(field,e.target.value)}/>
-    <button ref={el=>{buttons.current[field]=el;}} type="button" className="settings-save" aria-label={`${s.editingField===field?'Save':'Edit'} ${name} date`} disabled={locked||(s.editing&&s.editingField!==field)} onClick={()=>s.editingField===field?model.preview():model.edit(field)}>{s.editingField===field?'Save':'Edit'}</button>
+    <input id={id} type="date" readOnly={s.editingField!==field} disabled={locked||unsavedChanges} value={s[field]} onChange={e=>model.change(field,e.target.value)}/>
+    <button ref={el=>{buttons.current[field]=el;}} type="button" className="settings-save" aria-label={`${s.editingField===field?'Save':'Edit'} ${name} date`} disabled={locked||(s.editing&&s.editingField!==field)||(s.editingField===field&&unsavedChanges)} onClick={()=>{if(unsavedChanges){setBlockedEdit(true);return;}s.editingField===field?model.preview():model.edit(field);}}>{s.editingField===field?'Save':'Edit'}</button>
    </div>
   </div>)}
   <p className="settings-hint">The end date is inclusive. Go-live is chosen separately.</p>
   {s.editing&&<div className="settings-actions"><button type="button" className="settings-reset" disabled={!!s.busy||!!s.pending||s.storageError} onClick={()=>model.cancel()}>Cancel date edit</button></div>}
   {s.busy==='preview'&&<p role="status">Checking date changes…</p>}
 
-  {disabled&&<p className="settings-hint">Save your current academic-year or draft edits before changing the dates.</p>}
+  {blockedEdit&&unsavedChanges&&<p role="status" className="settings-hint settings-hint--error">Save your academic year changes before editing the dates.</p>}
   {s.error&&!s.review&&<p role="alert" className="settings-hint settings-hint--error">{s.error}</p>}
   {s.message&&<p role="status">{s.message}</p>}
   {s.storageError&&<button type="button" onClick={()=>model.retryStorage()}>Retry local date recovery</button>}

@@ -7,6 +7,33 @@ const wait=async e=>{for(let i=0;i<150;i++){if(await evaluate(e))return;await ne
 const input=async(selector,value)=>evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(e instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}))})()`);
 const action=async label=>{await wait(`!!document.querySelector('[aria-label="'+${JSON.stringify(label)}+'"]')&&!document.querySelector('[aria-label="'+${JSON.stringify(label)}+'"]').disabled`);await evaluate(`document.querySelector('[aria-label="'+${JSON.stringify(label)}+'"]').click()`)};
 const aligned=()=>`(()=>{const rows=[...document.querySelectorAll('.academic-year-date-row')];const pairs=rows.map(r=>[r.querySelector('input').getBoundingClientRect(),r.querySelector('button').getBoundingClientRect()]);return pairs.length===2&&pairs.every(([i,b])=>Math.abs(b.left-i.right-12)<1&&Math.abs((i.top+i.height/2)-(b.top+b.height/2))<1&&b.right<=innerWidth&&i.width>100)&&Math.abs(pairs[0][0].left-pairs[1][0].left)<1&&Math.abs(pairs[0][1].left-pairs[1][1].left)<1})()`;
+// Real AcademicYear form dirty state: blocked Edit must explain, never discard.
+for(const width of [1365,390]){
+ await send('Emulation.setDeviceMetricsOverride',{width,height:950,deviceScaleFactor:1,mobile:width===390});
+ await send('Page.navigate',{url:origin+'/settings/academic-year?unsaved=1'});
+ await wait(`!!document.querySelector('#academic-year-start')`);
+ await input('#academic-year-label','Unsaved synthetic academic year');
+ await check(`!document.querySelector('[aria-label="Edit start date"]').disabled&&!document.querySelector('[aria-label="Edit end date"]').disabled`,width+' unsaved form leaves both Edit buttons clickable');
+ await evaluate(`window.__dateRequestCount=()=>performance.getEntriesByType('resource').filter(r=>r.name.includes('/academic-year/dates/')).length;window.__beforeBlocked=window.__dateRequestCount()`);
+ await action('Edit start date');await action('Edit end date');
+ await check(`document.querySelector('[aria-label="Academic-year dates"] [role="status"]').textContent==='Save your academic year changes before editing the dates.'&&document.querySelector('#academic-year-start').readOnly&&document.querySelector('#academic-year-end').readOnly&&document.querySelector('#academic-year-label').value==='Unsaved synthetic academic year'&&!document.querySelector('dialog')`,width+' either blocked Edit shows exact message, keeps dates locked and retains unsaved form');
+ await check(`window.__dateRequestCount()===window.__beforeBlocked`,width+' blocked clicks submit no date request');
+ await evaluate(`document.querySelector('[aria-label="Academic-year dates"]').scrollIntoView({block:'start'})`);await evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');
+ await send('Page.captureScreenshot',{format:'png'}).then(r=>writeFile(out+'/blocked-'+width+'.png',Buffer.from(r.result.data,'base64')));
+ await input('#academic-year-label','2026/2027');
+ await check(`!document.body.textContent.includes('Save your academic year changes before editing the dates.')`,width+' reverting unsaved changes clears the message');
+ await input('#academic-year-label','Saved synthetic academic year');await action('Edit start date');await click('Save academic year');
+ await wait(`!document.body.textContent.includes('Save your academic year changes before editing the dates.')`);
+ await check(`document.querySelector('#academic-year-label').value==='Saved synthetic academic year'&&document.querySelector('#academic-year-start').readOnly&&document.querySelector('#academic-year-end').readOnly`,width+' existing Save academic year preserves changes, clears message and leaves dates locked');
+ await action('Edit start date');
+ await check(`!document.querySelector('#academic-year-start').readOnly&&!document.querySelector('#academic-year-start').disabled&&document.querySelector('[aria-label="Save start date"]')&&!document.querySelector('[aria-label="Save start date"]').disabled&&document.querySelector('#academic-year-end').readOnly&&document.querySelector('[aria-label="Edit end date"]').disabled`,width+' after saving Edit unlocks only start and changes that row to Save');
+ await check(aligned(),width+' blocked and unblocked date rows retain alignment');
+ await evaluate(`document.querySelector('[aria-label="Academic-year dates"]').scrollIntoView({block:'start'})`);await evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');
+ await send('Page.captureScreenshot',{format:'png'}).then(r=>writeFile(out+'/unblocked-'+width+'.png',Buffer.from(r.result.data,'base64')));
+ await click('Cancel date edit');await action('Edit end date');
+ await check(`!document.querySelector('#academic-year-end').readOnly&&document.querySelector('#academic-year-start').readOnly&&document.querySelector('[aria-label="Edit start date"]').disabled`,width+' after saving end Edit independently unlocks only end');
+ await click('Cancel date edit');
+}
 for(const [width,prepared] of [[1365,false],[390,true]]){
  await send('Emulation.setDeviceMetricsOverride',{width,height:950,deviceScaleFactor:1,mobile:width===390});await send('Page.navigate',{url:origin+'/settings/academic-year'+(prepared?'?prepared=1':'')});
  await wait(`!!document.querySelector('#academic-year-start')`);
