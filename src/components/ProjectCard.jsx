@@ -1075,6 +1075,14 @@ export default function ProjectCard({
     .filter(Boolean)
     .join(' ');
 
+  // Keep fixed Input classes reads mounted (including room requirements), but
+  // don't expose an unconfirmed grid or loading prose during their first read.
+  const inputLoading = weekMode==='fixed' && enableClassPlacement && selectedAcademicYearId
+    && (sessionState.scope || sessionState.draftSetup)
+    && !sessionState.error && !rooms.error && !classesError && !layoutError
+    && (classesLoading || layoutLoading || sessionState.isLoading || !roomReady);
+  if(inputLoading)return <div className="settings-content-loading" aria-busy="true" aria-label="Input classes timetable"><LoadingSpinner label="Loading input classes…"/></div>;
+
   return (
     <article
       className={`project-card${datedLessonView ? ' project-card--dated' : ''}${enableEditing && isEditingClasses ? ' project-card--editing' : ''}${

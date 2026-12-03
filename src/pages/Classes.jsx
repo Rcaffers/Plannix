@@ -1,3 +1,4 @@
+import SettingsPageLoading from '../components/SettingsPageLoading';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import RoomsCard from '../components/RoomsCard';
@@ -83,6 +84,8 @@ export default function Classes({ draftRooms = null }) {
     if (week === inputWeek || window.__plannixConfirmSessionDiscard?.() !== false) setInputWeek(week);
   }
 
+  if (isLoading || (roomScope?.academicYearId && !isLoaded && !error) || (!isInputPage && rooms.loading && !rooms.loaded)) return <SettingsPageLoading/>;
+
   return (
     <main className="classes-page">
       <p className="visually-hidden" role="status">{isSaving ? 'Saving classes…' : ''}</p>
@@ -94,7 +97,7 @@ export default function Classes({ draftRooms = null }) {
           <span aria-hidden> / </span>
           {isInputPage ? 'Input classes' : 'Classes'}
         </p>
-        <h1 className="classes-title">Classes</h1>
+        <h1 className="classes-title">{isInputPage ? 'Input classes' : 'Classes'}</h1>
         <SettingsSubnav />
 
         {isInputPage ? (

@@ -103,12 +103,14 @@ try {
     'successful unchanged save completes guidance and restores ordinary disabled state');
   await evaluate('window.__restoreLayoutGuidance();window.__holdYearTwoFetch=true;window.__selectMockAcademicYear("year-2")');
   await waitFor("typeof window.__resolveYearTwoFetch==='function'");
-  assert.equal(await evaluate("document.querySelector('.settings-timetable-form button[type=submit]').disabled"),true,
-    'a new academic year cannot save the previous year layout while its load is pending');
+  assert.equal(await evaluate("Boolean(document.querySelector('.settings-timetable-form'))"),false,
+    'a new academic year does not display the previous year form while loading');
+  assert.equal(await evaluate("document.querySelector('h1')?.textContent"),'Settings',
+    'destination heading stays visible while the new year loads');
   const savesBeforeNewYear=await evaluate('window.__layoutSaveCalls');
-  await evaluate('document.querySelector(".settings-timetable-form").requestSubmit()');
+  await evaluate('window.__attemptLayoutSave()');
   assert.equal(await evaluate('window.__layoutSaveCalls'),savesBeforeNewYear,
-    'programmatic submit also cannot save the previous year layout');
+    'direct provider save also cannot save the previous year layout');
   await evaluate('window.__holdYearTwoFetch=false;window.__resolveYearTwoFetch()');
   await waitFor("!document.querySelector('.settings-timetable-form button[type=submit]').disabled");
   assert.equal(await evaluate("document.querySelector('#timetable-name')?.value"),'My timetable',

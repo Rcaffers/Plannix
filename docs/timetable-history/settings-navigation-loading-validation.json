@@ -1,0 +1,32 @@
+{
+  "base": "f227635281a7a0685e3005e49cd0183d005e4a00",
+  "branch": "fix/settings-navigation-loading",
+  "evidence": "/private/tmp/plannix-settings-navigation-evidence",
+  "preview": "http://127.0.0.1:56066/settings?delay=800",
+  "browser": {
+    "passed": true,
+    "checks": 196,
+    "widths": [
+      1365,
+      390
+    ],
+    "visibleMobileMenuTested": true
+  },
+  "clientTests": 54,
+  "retainedBrowserFlows": [
+    "Settings validation/save/year switch",
+    "Classes save/guidance",
+    "Input classes rooms/recovery/keyboard desktop and phone",
+    "Notifications across 8 widths"
+  ],
+  "productionBuilds": [
+    "server",
+    "bearer"
+  ],
+  "migrationChanges": 0,
+  "permissionChanges": 0,
+  "productionAccessed": false,
+  "notificationDeliveryEnabled": false,
+  "staged": false,
+  "committed": false
+}

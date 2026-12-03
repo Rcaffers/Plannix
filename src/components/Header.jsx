@@ -605,7 +605,11 @@ export default function Header({
                           className={({ isActive }) =>
                             `mobile-nav-link mobile-nav-link--sub${isActive ? ' mobile-nav-link--active' : ''}`
                           }
-                          onClick={closeMobileNav}
+                          onClick={() => {
+                            // A new path closes in the effect after its page renders;
+                            // closing first can expose the previous Settings page.
+                            if (location.pathname === item.to) closeMobileNav();
+                          }}
                         >
                           {item.label}
                         </NavLink>

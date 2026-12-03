@@ -1,3 +1,4 @@
+import SettingsPageLoading from '../components/SettingsPageLoading';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useBlocker } from 'react-router-dom';
 import SettingsSubnav from '../components/SettingsSubnav';
@@ -462,6 +463,8 @@ export default function Events({ userId }) {
         <div className="settings-actions"><button type="button" className="settings-reset" onClick={cancel} disabled={pending || destructiveReloading || (recovery && !recovery.resolution)}>Cancel</button>
           <button type="submit" className="settings-save" disabled={pending || destructiveReloading || conflict || recovery || !listReady}>Save event</button></div>
       </form> : null;
+
+  if (yearLoading || (ready && !error && (loading || !listReady || loadedScope!==scopeKey))) return <SettingsPageLoading/>;
 
   return <main className="settings-page events-page"><div className="container settings-inner--wide">
     <p className="settings-breadcrumb"><Link to="/">Home</Link><span aria-hidden> / </span><Link to="/settings">Settings</Link><span aria-hidden> / </span>Events</p>

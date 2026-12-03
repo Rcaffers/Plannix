@@ -1,3 +1,4 @@
+import SettingsPageLoading from '../components/SettingsPageLoading';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useBlocker } from 'react-router-dom';
 import SchoolHolidayAiImport from '../components/SchoolHolidayAiImport.jsx';
@@ -395,6 +396,8 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
       </div>
     ));
   }
+
+  if (isLoading) return <SettingsPageLoading/>;
 
   return (
     <main className="settings-page academic-year-page">

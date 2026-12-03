@@ -12,7 +12,7 @@ export function AcademicYearProvider({ children, user }) {
   const [academicYears, setAcademicYears] = useState([]);
   const [selectedAcademicYearId, setSelectedAcademicYearId] = useState(null);
   const [academicYear, setAcademicYear] = useState(emptyPlan);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(Boolean(user?.id && organisationId));
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [requestReference, setRequestReference] = useState('');

@@ -1,3 +1,4 @@
+import SettingsPageLoading from '../components/SettingsPageLoading';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAcademicYear, AcademicYearContextValue } from '../context/AcademicYearContext';
@@ -27,10 +28,11 @@ export default function PersonalDraftSetup({ user, children, screen }) {
  useEffect(()=>{model.resume();if(scope.academicYearId)void model.load();return()=>model.dispose();},[model]);
  // School accounts keep their existing journey; draft RPC authority is personal-only.
  const s=useSyncExternalStore(model.subscribe,model.getSnapshot);
+ if(year.isLoading)return <SettingsPageLoading/>;
  if(!scope.academicYearId)return children;
  if(s.errorStatus===403)return <AcademicYearContextValue value={{...year,dateCorrectionsAllowed:false}}>{children}</AcademicYearContextValue>;
  if(s.loaded&&!s.document&&route.pathname==='/settings/academic-year')return <AcademicYearContextValue value={{...year,dateCorrectionsAllowed:true}}>{children}</AcademicYearContextValue>;
- if(!s.loaded)return <main className="settings-page container"><h1>Settings</h1><p role="status">{s.busy?'Loading saved timetable draft…':s.error}</p><button className="settings-save" onClick={()=>model.load()}>Try again</button><Link to="/settings/academic-year">Academic year</Link></main>;
+ if(!s.loaded)return <SettingsPageLoading loading={!!s.busy||!s.error} error={s.error} onRetry={()=>model.load()}/>;
  return <PersonalDraftSetupView model={model} scope={scope} year={year} screen={screen}/>;
 }
 function ApplyTimetableDialog({model,onClose,children}) {
@@ -54,9 +56,9 @@ export function PersonalDraftSetupView({model,scope,year,screen}) {
  const section=screen||(location.pathname==='/setup'?'setup':location.pathname==='/classes/input'?'input':location.pathname==='/classes'?'classes':location.pathname==='/settings/academic-year'?'year':location.pathname.endsWith('/publish')?'publish':'settings');
  const edit=doc=>model.edit(doc);const save=async()=>{const ticket=beginSetupGuidanceSave(scope.userId,section==='settings'?'layout':section==='classes'?'classes':section==='year'?'year':'placements');await model.save();const ok=!model.getSnapshot().pending&&!model.getSnapshot().error;if(ok)finishSetupGuidanceSave(ticket);return ok;};
  const loadSaved=()=>model.select(s.draftId,true);
- if(!s.loaded||!s.workspace)return <main className="settings-page container"><p role="status">Loading saved timetable draft…</p></main>;
- if(!d)return <main className="settings-page container"><h1>Settings</h1><label className="settings-field">Academic year<select value={scope.academicYearId} onChange={e=>year.selectAcademicYear(e.target.value)}>{year.academicYears.map(y=><option key={y.id} value={y.id}>{y.label}</option>)}</select></label><p>Create an empty saved timetable draft. Your current timetable stays unchanged.</p><button className="settings-save" disabled={busy} onClick={()=>model.prepare()}>Create empty timetable draft</button><Link to="/settings/academic-year">Academic year</Link></main>;
- if(!layoutMatchesDraft(d))return <main className="settings-page container"><h1>Settings</h1><p role="alert">This saved draft has a period layout that the current setup form cannot represent exactly. It has not been changed. Review its periods before continuing.</p></main>;
+ if(!s.loaded||!s.workspace)return <SettingsPageLoading/>;
+ if(!d)return <SettingsPageLoading loading={false}><label className="settings-field">Academic year<select value={scope.academicYearId} onChange={e=>year.selectAcademicYear(e.target.value)}>{year.academicYears.map(y=><option key={y.id} value={y.id}>{y.label}</option>)}</select></label><p>Create an empty saved timetable draft. Your current timetable stays unchanged.</p><button className="settings-save" disabled={busy} onClick={()=>model.prepare()}>Create empty timetable draft</button><Link to="/settings/academic-year">Academic year</Link></SettingsPageLoading>;
+ if(!layoutMatchesDraft(d))return <SettingsPageLoading loading={false}><p role="alert">This saved draft has a period layout that the current setup form cannot represent exactly. It has not been changed. Review its periods before continuing.</p></SettingsPageLoading>;
  const layout=editorLayout(d);const entries=draftClassEntries(d);
  const rooms={rooms:d.rooms.map(r=>({...r,isActive:r.active})),loaded:true,loading:false,saving:!!s.busy,canManage:!busy,uncertain:!!s.pending,error:'',message:'Room changes are saved in this timetable draft.',reload:async()=>true,save:async (roomId,value)=>{if(busy)return false;const id=roomId||crypto.randomUUID();edit({...d,rooms:roomId?d.rooms.map(r=>r.id===id?{...r,name:value.name}:r):[...d.rooms,{id,name:value.name,active:true}]});return save();},remove:async id=>{if(d.lines.some(l=>l.roomId===id))return false;edit({...d,rooms:d.rooms.filter(r=>r.id!==id),...(d.editor?{editor:{...d.editor,classes:d.editor.classes.map(c=>c.defaultRoomId===id?{...c,defaultRoomId:null}:c)}}:{})});return save();}};
  const common={isLoading:false,isSaving:!!s.busy||!!s.pending||s.storageError,error:s.error,requestReference:'',saved:s.message==='Draft saved.',isLoaded:!busy,loadedAcademicYearId:scope.academicYearId};

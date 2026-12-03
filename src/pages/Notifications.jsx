@@ -1,3 +1,4 @@
+import LoadingSpinner from '../components/LoadingSpinner';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SettingsSubnav from '../components/SettingsSubnav';
@@ -349,6 +350,7 @@ export default function Notifications({ userId, organisationId, summarySource = 
       <p className="settings-breadcrumb"><Link to="/">Home</Link><span aria-hidden> / </span><Link to="/settings">Settings</Link><span aria-hidden> / </span>Notifications</p>
       <h1 className="settings-title">Notifications</h1>
       <SettingsSubnav />
+      {loading&&<div className="settings-content-loading" aria-busy="true"><LoadingSpinner label="Loading notification settings…"/></div>}
       <div className="settings-timetable-form">
         <h2 className="settings-section-title">This device</h2>
         <PushWorkerUpdateNotice />

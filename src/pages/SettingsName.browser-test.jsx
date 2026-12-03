@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import { TimetableLayoutProvider } from '../context/TimetableLayoutContext.jsx';
+import { TimetableLayoutProvider, useTimetableLayout } from '../context/TimetableLayoutContext.jsx';
 import Settings from './Settings.jsx';
 import { restoreSetupGuidance, setupGuidancePreference } from '../utils/setupGuidance.js';
 import { selectMockAcademicYear } from './SettingsName.browser-mocks.js';
@@ -16,13 +16,15 @@ window.__holdYearTwoFetch = false;
 window.__restoreLayoutGuidance = () => restoreSetupGuidance('user-1');
 window.__layoutGuidancePreference = () => setupGuidancePreference('user-1','layout');
 
+function SaveProbe(){const layout=useTimetableLayout();window.__attemptLayoutSave=layout.save;return <Settings userId="user-1"/>;}
+
 function Fixture() {
   const [, rerender] = useState(0);
   window.__selectMockAcademicYear = id => { selectMockAcademicYear(id); rerender(value => value + 1); };
   return (
     <MemoryRouter initialEntries={['/settings']}>
       <TimetableLayoutProvider user={{ id: 'user-1', organisationId: 'organisation-1' }}>
-        <Settings userId="user-1" />
+        <SaveProbe />
       </TimetableLayoutProvider>
     </MemoryRouter>
   );

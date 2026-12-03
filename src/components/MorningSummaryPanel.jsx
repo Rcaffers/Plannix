@@ -1,3 +1,4 @@
+import LoadingSpinner from './LoadingSpinner';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAcademicYear } from '../context/AcademicYearContext.jsx';
@@ -430,6 +431,7 @@ export default function MorningSummaryPanel({ userId, organisationId, detailDevi
     </section> : null}
     <section aria-labelledby="morning-preferences-heading">
       <h2 id="morning-preferences-heading" className="settings-section-title">Morning summary preferences</h2>
+      {currentPreferences.status==='loading'&&<LoadingSpinner label="Loading morning summary preferences…"/>}
       <p className="settings-hint"><strong>Morning summaries are not active yet.</strong> These preferences do not schedule or send notifications.</p>
       <p className="settings-hint">Delivery time uses Europe/London, including clock changes. It is separate from this device’s notification subscription.</p>
       <p className="settings-hint">Changing the academic year selected in Settings does not change the saved notification year. Save these preferences again to confirm a new year.</p>

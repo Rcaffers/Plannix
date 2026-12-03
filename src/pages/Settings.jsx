@@ -1,3 +1,4 @@
+import SettingsPageLoading from '../components/SettingsPageLoading';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SettingsSubnav from '../components/SettingsSubnav';
@@ -93,6 +94,8 @@ export default function Settings({ userId, draftMode = false }) {
   const breaks = ensureBreaks(draft);
   const lunch = ensureLunch(draft);
   const registration = ensureRegistration(draft);
+
+  if (isLayoutLoading || (selectedAcademicYearId && loadedAcademicYearId !== selectedAcademicYearId && !layoutError)) return <SettingsPageLoading/>;
 
   return (
     <main className="settings-page">
