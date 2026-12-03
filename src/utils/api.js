@@ -321,6 +321,12 @@ export function createTimetableLayoutApi({ fetchImpl = fetch, getSession = async
       const payload = await parseJsonSafe(response);
       const requestId = response.headers?.get?.('x-request-id');
       if (!response.ok) throw new ApiError(payload?.message || fallback, { status: response.status, requestId });
+      if(path.startsWith('/api/teaching-day')){
+        const d=payload,l=d?.layout,expectedOrg=options.body?JSON.parse(options.body).organisationId:new URLSearchParams(path.split('?')[1]).get('organisationId');
+        if(!d||typeof d.applicable!=='boolean'||typeof d.valid!=='boolean'||!Number.isSafeInteger(d.revision)||d.revision<0||d.valid!==!!l||d.organisationId!==expectedOrg
+          ||(l&&(typeof l.name!=='string'||!l.name.trim()||!['one-week','two-week'].includes(l.cycle)||!Number.isInteger(l.periodsPerDay)||l.periodsPerDay<1||l.periodsPerDay>12||!Number.isInteger(l.periodLengthMinutes)||l.periodLengthMinutes<20||l.periodLengthMinutes>120||!Array.isArray(l.periods))))throw new ApiError('Could not confirm saved teaching-day settings.');
+        return {...d,requestId};
+      }
       return { layout: payload?.layout === null ? null : publicLayout(payload?.layout), requestId: CANONICAL_UUID.test(String(requestId || '')) ? requestId : null };
     } catch (error) {
       if (error?.name === 'AbortError') throw error;
@@ -333,6 +339,8 @@ export function createTimetableLayoutApi({ fetchImpl = fetch, getSession = async
     if (timetableId) canonicalUuid(timetableId, 'Timetable');
   }
   return {
+    teachingDay(organisationId){canonicalUuid(organisationId,'Organisation');return request('/api/teaching-day?'+new URLSearchParams({organisationId}),{method:'GET'},'Could not load teaching day.');},
+    saveTeachingDay(organisationId,expectedRevision,layout){canonicalUuid(organisationId,'Organisation');if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0)throw new ApiError('Invalid teaching-day revision.');return request('/api/teaching-day',{method:'PUT',headers:JSON_POST_HEADERS,body:JSON.stringify({organisationId,expectedRevision,layout:editableLayout(layout)})},'Could not save teaching day.');},
     load(organisationId, academicYearId, timetableId = null) {
       ids(organisationId, academicYearId, timetableId);
       const query = new URLSearchParams({ organisationId, academicYearId });
@@ -349,6 +357,8 @@ export function createTimetableLayoutApi({ fetchImpl = fetch, getSession = async
 }
 
 const timetableLayoutApi = createTimetableLayoutApi();
+export const fetchTeachingDay=(...args)=>timetableLayoutApi.teachingDay(...args);
+export const saveTeachingDay=(...args)=>timetableLayoutApi.saveTeachingDay(...args);
 export const fetchTimetableLayout = (...args) => timetableLayoutApi.load(...args);
 export const saveTimetableLayout = (...args) => timetableLayoutApi.save(...args);
 

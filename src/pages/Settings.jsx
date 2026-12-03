@@ -25,7 +25,7 @@ function ensureRegistration(d) {
 
 export default function Settings({ userId, draftMode = false }) {
   const {
-    draft, setDraft, resetLayout, save: saveLayout, reload: reloadLayout,
+    teachingDayReadOnly=false,teachingDayMode=false,uncertain:layoutUncertain=false,draft, setDraft, resetLayout, save: saveLayout, reload: reloadLayout,
     dirty: layoutDirty, isPersisted, loadedAcademicYearId, isLoading: isLayoutLoading, isSaving: isLayoutSaving,
     error: layoutError, success: layoutSuccess, requestReference: layoutRequestReference,
   } = useTimetableLayout();
@@ -95,6 +95,7 @@ export default function Settings({ userId, draftMode = false }) {
   const lunch = ensureLunch(draft);
   const registration = ensureRegistration(draft);
 
+  if(teachingDayReadOnly)return <SettingsPageLoading loading={false}><p role="alert">This saved teaching day cannot be represented by these uniform-period controls. It still satisfies setup; its saved periods are unchanged.</p><Link to="/settings/academic-year">Academic year</Link></SettingsPageLoading>;
   if (isLayoutLoading || (selectedAcademicYearId && loadedAcademicYearId !== selectedAcademicYearId && !layoutError)) return <SettingsPageLoading/>;
 
   return (
@@ -116,7 +117,7 @@ export default function Settings({ userId, draftMode = false }) {
 
         <form className="settings-timetable-form" onSubmit={handleSubmit}>
           <h2 className="settings-section-title">Timetable layout</h2>
-          {!isPersisted && !isLayoutLoading ? <p className="settings-hint" role="status">This academic year has no saved layout yet. Review the defaults and save when ready.</p> : null}
+          {!isPersisted && !isLayoutLoading ? <p className="settings-hint" role="status">{teachingDayMode?'No teaching day has been saved yet. Review the defaults and save when ready.':'This academic year has no saved layout yet. Review the defaults and save when ready.'}</p> : null}
           {isLayoutLoading ? <p className="settings-hint visually-hidden" role="status">Loading timetable layout…</p> : null}
 
           <div className="settings-field">
@@ -354,7 +355,7 @@ export default function Settings({ userId, draftMode = false }) {
           </p>
 
           <div className="settings-actions">
-            <button type="submit" className="settings-save" disabled={isLayoutSaving || isLayoutLoading || loadedAcademicYearId !== selectedAcademicYearId || (isPersisted && !layoutDirty && !confirmingRestoredGuidance) || !selectedAcademicYearId}>
+            <button type="submit" className="settings-save" disabled={layoutUncertain || isLayoutSaving || isLayoutLoading || loadedAcademicYearId !== selectedAcademicYearId || (isPersisted && !layoutDirty && !confirmingRestoredGuidance) || (!selectedAcademicYearId&&!teachingDayMode)}>
               Save timetable layout
             </button>
             <button type="button" className="settings-reset" onClick={handleResetTimetable} disabled={isLayoutSaving}>

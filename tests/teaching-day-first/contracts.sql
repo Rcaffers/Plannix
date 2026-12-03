@@ -1,0 +1,82 @@
+begin;
+create temp table td_context(k text primary key,v uuid);
+create temp table td_checks(label text primary key);
+grant all on td_context,td_checks to authenticated;
+create function pg_temp.id(k text) returns uuid language sql as $$select v from td_context where td_context.k=$1$$;
+create function pg_temp.ok(value boolean,label text) returns void language plpgsql as $$begin if value is not true then raise exception 'Assertion failed: %',label;end if;insert into td_checks values(label);end$$;
+create function pg_temp.denied(q text,code text,label text) returns void language plpgsql as $$declare observed text;begin begin execute q;exception when others then get stacked diagnostics observed=returned_sqlstate;end;perform pg_temp.ok(observed=code,label);end$$;
+create function pg_temp.day() returns jsonb language sql as $$select '{"name":"Synthetic teaching day","cadence":"two-week","schoolStartTime":"09:00","teachingPeriodMinutes":60,"periods":[{"type":"teaching","label":"Period 1","startTime":"09:00","endTime":"10:00","enabled":true,"visible":true,"periodNumber":1},{"type":"break","label":"Break 1","startTime":"10:00","endTime":"10:15","enabled":true,"visible":true,"periodNumber":null},{"type":"lunch","label":"Lunch","startTime":"12:00","endTime":"12:45","enabled":true,"visible":false,"periodNumber":null}]}'::jsonb$$;
+insert into td_context values('u1',gen_random_uuid()),('u2',gen_random_uuid()),('u3',gen_random_uuid());
+insert into auth.users(id,aud,role,email,email_confirmed_at,raw_user_meta_data) select v,'authenticated','authenticated','td-'||v||'@example.test',now(),'{"first_name":"Synthetic","last_name":"Teaching"}'::jsonb from td_context;
+select set_config('request.jwt.claim.sub',pg_temp.id('u1')::text,true);set local role authenticated;
+insert into td_context select 'o1',organisation_id from public.plannix_ensure_personal_organisation();
+select pg_temp.ok((public.plannix_get_teaching_day(pg_temp.id('o1'))->>'valid')::boolean=false,'defaults do not satisfy prerequisite');
+select pg_temp.denied(format('select public.plannix_save_academic_year(%L,null,%L,%L,%L,%L)',pg_temp.id('o1'),'Blocked','2026-09-01','2027-08-31','[]'),'22023','RPC creation blocked without saved teaching day');
+select pg_temp.denied(format('insert into public.plannix_academic_years(organisation_id,name,start_date,end_date) values(%L,%L,%L,%L)',pg_temp.id('o1'),'Direct blocked','2026-09-01','2027-08-31'),'22023','direct authenticated insert cannot bypass prerequisite');
+select pg_temp.ok(not exists(select 1 from public.plannix_academic_years where organisation_id=pg_temp.id('o1')),'blocked creation leaves no year');
+select pg_temp.denied(format('select public.plannix_save_teaching_day(%L,0,%L)',pg_temp.id('o1'),jsonb_set(pg_temp.day(),'{teachingPeriodMinutes}','"60"')),'22023','strict number validation');
+select pg_temp.denied(format('select public.plannix_save_teaching_day(%L,0,%L)',pg_temp.id('o1'),jsonb_set(pg_temp.day(),'{periods,0,enabled}','false')),'22023','disabled teaching period rejected');
+select pg_temp.denied(format('select public.plannix_save_teaching_day(%L,0,%L)',pg_temp.id('o1'),jsonb_set(pg_temp.day(),'{periods,1,startTime}','"09:30"')),'22023','overlapping break rejected');
+select pg_temp.denied(format('select public.plannix_save_teaching_day(%L,0,%L)',pg_temp.id('o1'),pg_temp.day()||'{"actorId":"spoof"}'),'22023','injected fields rejected');
+select public.plannix_save_teaching_day(pg_temp.id('o1'),0,pg_temp.day());
+select pg_temp.ok((public.plannix_get_teaching_day(pg_temp.id('o1'))->>'revision')::integer=1,'pre-year teaching day persisted with revision');
+select pg_temp.ok((public.plannix_get_teaching_day(pg_temp.id('o1'))->>'valid')::boolean,'saved day satisfies prerequisite');
+select pg_temp.ok(not exists(select 1 from public.plannix_academic_years where organisation_id=pg_temp.id('o1')),'saving day creates no year or sample timetable');
+select pg_temp.denied(format('select public.plannix_save_teaching_day(%L,0,%L)',pg_temp.id('o1'),pg_temp.day()),'40001','stale save cannot overwrite day');
+select pg_temp.denied('select * from private.plannix_teaching_day_templates','42501','browser cannot read private template table');
+insert into td_context select 'y1',public.plannix_save_academic_year(pg_temp.id('o1'),null,'2026/2027','2026-09-01','2027-08-31','[]');
+select pg_temp.ok(exists(select 1 from public.plannix_timetables where academic_year_id=pg_temp.id('y1') and cadence='two-week' and teaching_period_minutes=60),'new year seeded with saved cycle and teaching periods');
+select pg_temp.ok((select count(*)=3 from public.plannix_timetable_periods p join public.plannix_timetables t on p.timetable_id=t.id where t.academic_year_id=pg_temp.id('y1')),'break and lunch seeded with teaching period');
+select pg_temp.ok(exists(select 1 from public.plannix_timetable_periods p join public.plannix_timetables t on p.timetable_id=t.id where t.academic_year_id=pg_temp.id('y1') and p.period_type='lunch' and not p.is_visible and p.end_time='12:45'),'lunch time and visibility retained');
+select pg_temp.ok(not exists(select 1 from public.plannix_schedule_timelines where academic_year_id=pg_temp.id('y1')),'year creation does not publish or activate');
+select set_config('request.jwt.claim.sub',pg_temp.id('u2')::text,true);
+insert into td_context select 'o2',organisation_id from public.plannix_ensure_personal_organisation();
+select pg_temp.denied(format('select public.plannix_get_teaching_day(%L)',pg_temp.id('o1')),'42501','other owner cannot read day');
+select pg_temp.denied(format('select public.plannix_save_teaching_day(%L,1,%L)',pg_temp.id('o1'),pg_temp.day()),'42501','other owner cannot change day');
+reset role;
+-- Privileged fixture/restore insertion stays possible without making it a client bypass.
+insert into public.plannix_academic_years(organisation_id,name,start_date,end_date) values(pg_temp.id('o2'),'Legacy year','2026-09-01','2027-08-31') returning id \gset legacy_
+insert into td_context values('y2',:'legacy_id');
+set local role authenticated;
+select pg_temp.ok(public.plannix_save_academic_year(pg_temp.id('o2'),pg_temp.id('y2'),'Existing year updated','2026-09-01','2027-08-31','[]')=pg_temp.id('y2'),'existing-year editing does not require a new day');
+select public.plannix_save_timetable_layout(pg_temp.id('o2'),pg_temp.id('y2'),null,0,pg_temp.day());
+select pg_temp.ok(public.plannix_get_teaching_day(pg_temp.id('o2'))->>'source'='legacy','valid existing legacy layout counts without resaving');
+insert into td_context select 'y2new',public.plannix_save_academic_year(pg_temp.id('o2'),null,'Another year','2027-09-01','2028-08-31','[]');
+select pg_temp.ok(exists(select 1 from public.plannix_timetables where academic_year_id=pg_temp.id('y2new')),'existing layout seeds another year');
+select pg_temp.ok(not exists(select 1 from public.plannix_timetable_periods a join public.plannix_timetables ta on ta.id=a.timetable_id join public.plannix_timetable_periods b on b.id=a.id join public.plannix_timetables tb on tb.id=b.timetable_id where ta.academic_year_id=pg_temp.id('y2') and tb.academic_year_id=pg_temp.id('y2new')),'seed creates independent period identities');
+select set_config('request.jwt.claim.sub',pg_temp.id('u3')::text,true);
+insert into td_context select 'o3',organisation_id from public.plannix_ensure_personal_organisation();
+reset role;
+insert into public.plannix_academic_years(organisation_id,name,start_date,end_date) values(pg_temp.id('o3'),'Draft year','2026-09-01','2027-08-31') returning id \gset draft_
+insert into td_context values('y3',:'draft_id');set local role authenticated;
+select public.plannix_prepare_schedule(pg_temp.id('y3'),gen_random_uuid()) as prepare \gset
+insert into td_context values('t3',(:'prepare'::jsonb->>'timelineId')::uuid),('d3',gen_random_uuid());
+select public.plannix_save_schedule_draft(pg_temp.id('y3'),pg_temp.id('t3'),pg_temp.id('d3'),null,gen_random_uuid(),jsonb_build_object('effectiveFrom','2026-09-01','anchorMonday','2026-08-31','cadence',1,'classes','[]'::jsonb,'rooms','[]'::jsonb,'lines','[]'::jsonb,'closures','[]'::jsonb,'periods',jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'type','teaching','number',1,'order',0,'label','Period 1','startTime','09:00','endTime','10:00','enabled',true,'visible',true))));
+select pg_temp.ok(public.plannix_get_teaching_day(pg_temp.id('o3'))->>'source'='draft','saved revisioned draft counts as teaching day');
+select public.plannix_preview_schedule(pg_temp.id('y3'),pg_temp.id('t3'),gen_random_uuid(),'publish',0,null,jsonb_build_object('draftId',pg_temp.id('d3'),'draftRevision',0)) as preview \gset
+select public.plannix_commit_schedule(pg_temp.id('y3'),(:'preview'::jsonb->>'previewId')::uuid,gen_random_uuid(),:'preview'::jsonb->>'candidateHash');
+select pg_temp.ok(public.plannix_get_teaching_day(pg_temp.id('o3'))->>'source'='published','sealed published periods count without a template');
+reset role;
+-- Force a seed failure and prove year+seed are one transaction.
+create function pg_temp.fail_seed() returns trigger language plpgsql as $$begin if new.name='Synthetic teaching day' then raise exception using errcode='22023',message='Injected seed failure';end if;return new;end$$;
+create trigger teaching_day_injected_failure before insert on public.plannix_timetables for each row execute function pg_temp.fail_seed();
+select set_config('request.jwt.claim.sub',pg_temp.id('u1')::text,true);set local role authenticated;
+select pg_temp.denied(format('select public.plannix_save_academic_year(%L,null,%L,%L,%L,%L)',pg_temp.id('o1'),'Failed year','2028-09-01','2029-08-31','[]'),'22023','failed seed rejects transaction');
+select pg_temp.ok(not exists(select 1 from public.plannix_academic_years where organisation_id=pg_temp.id('o1') and name='Failed year'),'failed seed rolls the year back');
+reset role;drop trigger teaching_day_injected_failure on public.plannix_timetables;
+update auth.users set email_confirmed_at=null where id=pg_temp.id('u1');set local role authenticated;
+select pg_temp.denied(format('select public.plannix_get_teaching_day(%L)',pg_temp.id('o1')),'42501','unconfirmed owner denied');
+reset role;update auth.users set email_confirmed_at=now() where id=pg_temp.id('u1');
+select pg_temp.ok(not has_function_privilege('anon','public.plannix_get_teaching_day(uuid)','execute'),'anonymous RPC denied');
+select pg_temp.ok(not has_function_privilege('service_role','public.plannix_get_teaching_day(uuid)','execute'),'service RPC grant not added');
+select pg_temp.ok(not has_function_privilege('authenticated','private.plannix_validate_teaching_day(jsonb)','execute'),'private validator remains owner only');
+select pg_temp.ok(not has_table_privilege('authenticated','private.plannix_teaching_day_templates','select'),'no authenticated table grant');
+-- A marker alone cannot replace the saved administrator membership.
+delete from public.plannix_organisation_user_access_roles where organisation_user_id in(select id from public.plannix_organisation_users where user_id=pg_temp.id('u1') and organisation_id=pg_temp.id('o1'));
+set local role authenticated;
+select pg_temp.denied(format('select public.plannix_get_teaching_day(%L)',pg_temp.id('o1')),'42501','personal marker without admin membership is denied');
+reset role;
+delete from public.plannix_organisations where id=pg_temp.id('o1');
+select pg_temp.ok(not exists(select 1 from private.plannix_teaching_day_templates where organisation_id=pg_temp.id('o1')),'organisation erasure removes only its teaching-day template');
+select jsonb_build_object('passed',true,'checks',count(*),'assertions',jsonb_agg(label order by label)) from td_checks;
+rollback;

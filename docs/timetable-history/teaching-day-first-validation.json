@@ -1,0 +1,28 @@
+{
+  "status": "ready-for-guarded-local-commit",
+  "baseCommit": "d8ea314ec383f1a55ad5bd9c1ee414ce7a03231c",
+  "evidence": "/private/tmp/plannix-teaching-day-first-commit-final",
+  "sqlAssertions": 34,
+  "clientAndRouteTests": 624,
+  "renderedDesktopMobileChecks": 30,
+  "authModeBuildAudits": [
+    "bearer",
+    "server"
+  ],
+  "executionInputCount": 697,
+  "executionInputSha256": "7ffb78935624311e0a918331e2a6a8f9ac2a36a0ed66feaabf527d2d96011986",
+  "existingRecordsPermissionsAndPoliciesUnchanged": true,
+  "newMigration": "20261203120000_add_teaching_day_first_setup.sql",
+  "localPreview": "http://127.0.0.1:58679/setup",
+  "indexEmpty": true,
+  "productionChanges": false,
+  "freshBackupRequiredForLocalWork": false,
+  "olderVerifiedBackupIsLosslessCurrentRecoveryPoint": false,
+  "operatorAcceptedOlderBackupForThisRelease": true,
+  "freshBackupRequiredForThisRelease": false,
+  "guard": "/private/tmp/plannix-teaching-day-first-commit/commit-reviewed.py",
+  "reviewedChangedFiles": 31,
+  "postMigrationExpectedInstalledMigrations": 57,
+  "productionDryRunAndPostchecks": "operator-run-separately-not-yet-performed",
+  "firstDraftLoadingAndExactActivePeriodReviewPassed": true
+}

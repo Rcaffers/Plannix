@@ -70,7 +70,10 @@ export function validateTimetableLayoutBody(body) {
   if (!isUuid(body.academicYearId)) throw publicError(400, 'academicYearId must be a valid UUID.');
   if (body.timetableId != null && !isUuid(body.timetableId)) throw publicError(400, 'timetableId must be a valid UUID when supplied.');
   if (!Number.isSafeInteger(body.expectedRevision) || body.expectedRevision < 0) throw publicError(400, 'expectedRevision must be a nonnegative safe integer.');
-  const layout = body.layout;
+  return {organisationId:body.organisationId,academicYearId:body.academicYearId,timetableId:body.timetableId||null,expectedRevision:body.expectedRevision,...validateLayout(body.layout)};
+}
+
+function validateLayout(layout) {
   if (!objectWithOnly(layout, new Set(['name', 'cycle', 'periodsPerDay', 'periodLengthMinutes', 'schoolStartTime', 'registration', 'breaks', 'lunch', 'showBreaksInTimetable', 'showLunchInTimetable']))) throw publicError(400, 'Timetable layout contains unexpected fields.');
   if (typeof layout.name !== 'string' || layout.name.trim().length < 1 || layout.name.trim().length > 200) throw publicError(400, 'Timetable name must contain between 1 and 200 characters.');
   if (!['one-week', 'two-week'].includes(layout.cycle)) throw publicError(400, 'Timetable cycle is invalid.');
@@ -103,10 +106,6 @@ export function validateTimetableLayoutBody(body) {
     || (a.periodNumber || 0) - (b.periodNumber || 0));
 
   return {
-    organisationId: body.organisationId,
-    academicYearId: body.academicYearId,
-    timetableId: body.timetableId || null,
-    expectedRevision: body.expectedRevision,
     publicLayout: { ...layout, name: layout.name.trim(), registration, breaks, lunch },
     rpcLayout: {
       name: layout.name.trim(), cadence: layout.cycle,
@@ -130,13 +129,13 @@ function mapPeriod(row, index) {
   };
 }
 
-function mapLayout(row) {
+function mapLayout(row, template=false) {
   const weeks = [...(row.weeks || [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id.localeCompare(b.id));
   const sourcePeriods = [...(row.periods || [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id.localeCompare(b.id));
   const periods = sourcePeriods.map(mapPeriod);
-  if (!isUuid(row.id) || !Number.isSafeInteger(Number(row.layout_revision))
+  if ((!template&&!isUuid(row.id)) || !Number.isSafeInteger(Number(row.layout_revision))
       || !weeks.every((week) => isUuid(week?.id))
-      || !periods.every((period) => isUuid(period.id) && KIND_ORDER[period.type] != null)) throw new TypeError('Invalid authoritative timetable layout.');
+      || !periods.every((period) => (template||isUuid(period.id)) && KIND_ORDER[period.type] != null)) throw new TypeError('Invalid authoritative timetable layout.');
   const registration = periods.find((row) => row.type === 'registration');
   const lunch = periods.find((row) => row.type === 'lunch');
   const breaks = periods.filter((row) => row.type === 'break');
@@ -166,7 +165,37 @@ function mappedError(error, operation) {
   return publicError(500, `Could not ${operation} timetable layout.`);
 }
 
+export const TEACHING_DAY_REQUIRED='Set up and save your teaching day before creating an academic year.';
+function teachingDayResponse(data,org){
+ if(!data||data.organisationId!==org||typeof data.applicable!=='boolean'||typeof data.valid!=='boolean'||!Number.isSafeInteger(data.revision)||data.revision<0||data.valid!==!!data.layout)throw publicError(503,'Could not read saved teaching day.');
+ const d=data.layout;if(!d)return {...data,layout:null};
+ const mapped=mapLayout({id:null,layout_revision:data.revision,name:d.name,cadence:d.cadence,school_start_time:d.schoolStartTime,teaching_period_minutes:d.teachingPeriodMinutes,weeks:[],periods:d.periods.map((p,i)=>({...p,sort_order:i}))},true);
+ let editable=false;try{const {timetableId,revision,weeks,periods,...form}=mapped;const generated=validateLayout(form).rpcLayout;
+ const time=t=>String(t).length===5?t+':00':t;const shape=ps=>ps.filter(p=>p.enabled).map(p=>JSON.stringify([p.type,p.periodNumber??null,time(p.startTime),time(p.endTime),p.visible])).sort();editable=JSON.stringify(shape(generated.periods))===JSON.stringify(shape(d.periods));}catch{/* Keep saved irregular structures read-only. */}
+ return {...data,layout:{...mapped,editable}};
+}
+function teachingDayError(error){
+ if(error?.code==='42501')return publicError(403,'Confirmed workspace-owner access is required.');
+ if(error?.code==='40001')return publicError(409,'Your saved teaching day changed. Reload it before saving again.');
+ if(error?.code==='22023')return publicError(422,'Review the teaching periods, breaks and lunch times.');
+ return publicError(503,'Could not confirm the teaching day. Reload saved settings before trying again.');
+}
+
 export function registerTimetableLayoutRoutes({ app, requireAuth = requireSupabaseAuth, createRequestClient = (auth) => createRequestSupabaseClient(auth) } = {}) {
+  app.get('/api/teaching-day',requireAuth,async(req,res,next)=>{
+   res.set('Cache-Control','no-store');try{
+    if(!objectWithOnly(req.query,new Set(['organisationId']))||!isUuid(req.query.organisationId))throw publicError(400,'A valid organisationId is required.');
+    const {data,error}=await createRequestClient(req.auth).rpc('plannix_get_teaching_day',{target_organisation_id:req.query.organisationId});if(error)throw teachingDayError(error);res.json(teachingDayResponse(data,req.query.organisationId));
+   }catch(error){next(error?.expose?error:teachingDayError(error));}
+  });
+  app.put('/api/teaching-day',requireAuth,async(req,res,next)=>{
+   res.set('Cache-Control','no-store');try{
+    const b=req.body;if(!objectWithOnly(b,new Set(['organisationId','expectedRevision','layout']))||!isUuid(b.organisationId)||!Number.isSafeInteger(b.expectedRevision)||b.expectedRevision<0)throw publicError(400,'Invalid teaching-day save request.');
+    const validated=validateLayout(b.layout);const layout={...validated.rpcLayout,periods:validated.rpcLayout.periods.map(({id,...p})=>p)};
+    const {data,error}=await createRequestClient(req.auth).rpc('plannix_save_teaching_day',{target_organisation_id:b.organisationId,expected_revision:b.expectedRevision,target_layout:layout});if(error)throw teachingDayError(error);
+    const result=teachingDayResponse(data,b.organisationId);if(!result.valid||result.revision!==b.expectedRevision+1)throw publicError(503,'The teaching-day save could not be confirmed. Reload saved settings.');res.json(result);
+   }catch(error){next(error?.expose?error:teachingDayError(error));}
+  });
   app.get('/api/timetable/layout', requireAuth, async (req, res, next) => {
     try {
       validateQuery(req.query);

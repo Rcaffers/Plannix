@@ -99,7 +99,7 @@ test('context scopes requests, separates draft from authority, blocks duplicates
   assert.match(context, /confirmDirty/);
   assert.match(settings, /draft, setDraft/);
   assert.match(settings, /await saveLayout\(\)/);
-  assert.match(settings, /disabled=\{isLayoutSaving/);
+  assert.match(settings, /disabled=\{layoutUncertain \|\| isLayoutSaving/);
   assert.match(app, /__plannixConfirmLayoutDiscard/);
   assert.ok(app.indexOf('<AcademicYearProvider') < app.indexOf('<TimetableLayoutProvider'));
 });
@@ -118,7 +118,7 @@ test('initial default layout can be saved before its draft becomes dirty', () =>
   const settings = fs.readFileSync(new URL('../pages/Settings.jsx', import.meta.url), 'utf8');
   const expression = settings.match(/className="settings-save" disabled={([^}]+)}/)[1];
   const disabled = new Function('isLayoutSaving', 'isLayoutLoading', 'isPersisted', 'layoutDirty',
-    'confirmingRestoredGuidance', 'loadedAcademicYearId', 'selectedAcademicYearId', `return ${expression}`);
+    'confirmingRestoredGuidance', 'loadedAcademicYearId', 'selectedAcademicYearId', 'layoutUncertain=false', 'teachingDayMode=false', `return ${expression}`);
   assert.equal(disabled(false, false, false, false, false, 'year-id', 'year-id'), false);
   assert.equal(disabled(false, false, true, false, false, 'year-id', 'year-id'), true);
   assert.equal(disabled(false, false, true, false, true, 'year-id', 'year-id'), false,
@@ -128,4 +128,11 @@ test('initial default layout can be saved before its draft becomes dirty', () =>
   assert.equal(disabled(true, false, false, false, true, 'year-id', 'year-id'), true);
   assert.equal(disabled(false, true, false, false, true, 'year-id', 'year-id'), true);
   assert.equal(disabled(false, false, false, false, true, null, null), true);
+  assert.equal(disabled(false,false,false,false,false,null,null,false,true),false,'pre-year teaching-day save is allowed');
+  assert.equal(disabled(false,false,false,false,false,null,null,true,true),true,'an uncertain teaching-day save requires readback');
+});
+test('pre-year day API persists without a year and rejects mismatched saved scope',async()=>{
+ const calls=[];let mismatch=false;
+ const api=createTimetableLayoutApi({getSession:async()=>({access_token:'synthetic'}),fetchImpl:async(url,init)=>{calls.push({url,init});return response({organisationId:mismatch?academicYearId:organisationId,applicable:true,valid:true,revision:1,source:'template',layout:{...authoritative,timetableId:null,revision:1}});}});
+ const day=await api.teachingDay(organisationId);assert.equal(day.valid,true);await api.saveTeachingDay(organisationId,0,createDefaultLayoutDraft());const body=JSON.parse(calls[1].init.body);assert.equal(body.organisationId,organisationId);assert.equal('academicYearId' in body,false);assert.equal(body.expectedRevision,0);assert.equal(calls[1].init.credentials,'omit');mismatch=true;await assert.rejects(api.teachingDay(organisationId),/confirm saved teaching-day/);
 });

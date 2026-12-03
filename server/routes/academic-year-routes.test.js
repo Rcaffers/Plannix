@@ -66,6 +66,7 @@ async function createHarness({
           return new QueryBuilder(result || { data: [], error: null }, calls);
         },
         async rpc(name, input) {
+          if(name==='plannix_get_teaching_day')return {data:{organisationId,applicable:true,valid:true},error:null};
           rpcCalls.push({ name, input });
           return rpcResult;
         },

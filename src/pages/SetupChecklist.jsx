@@ -50,7 +50,7 @@ export default function SetupChecklist({ userId }) {
   const required = SETUP_STEPS.filter(step => !step.optional);
   const done = required.filter(step => completion[step.id]).length;
   const needsYearSelection = completion.year && !yearSelected;
-  const firstRemaining = needsYearSelection ? required[0] : required.find(step => !completion[step.id]);
+  const firstRemaining = needsYearSelection ? required.find(step=>step.id==='year') : required.find(step => !completion[step.id]);
   return <main className="settings-page">
     <div className="container settings-inner settings-inner--wide">
       <p className="settings-breadcrumb"><Link to="/">Home</Link><span aria-hidden> / </span>Set up your planner</p>

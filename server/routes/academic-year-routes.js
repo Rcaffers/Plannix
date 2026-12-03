@@ -1,3 +1,4 @@
+import {TEACHING_DAY_REQUIRED} from './timetable-layout-routes.js';
 import { holidayDuplicateKey } from '../../shared/holidayKey.js';
 import { requireSupabaseAuth } from '../middleware/requireSupabaseAuth.js';
 import { createRequestSupabaseClient } from '../supabase/client.js';
@@ -217,6 +218,12 @@ export function registerAcademicYearRoutes({
     try {
       const input = validateAcademicYearBody(req.body);
       const client = createRequestClient(req.auth);
+      if(!input.academicYearId){
+        const status=await client.rpc('plannix_get_teaching_day',{target_organisation_id:input.organisationId});
+        if(status.error)throw publicError(status.error.code==='42501'?403:503,'Could not check your saved teaching day. Please retry.');
+        const d=status.data;if(!d||d.organisationId!==input.organisationId||typeof d.applicable!=='boolean'||typeof d.valid!=='boolean')throw publicError(503,'Could not check your saved teaching day. Please retry.');
+        if(d.applicable&&!d.valid)throw publicError(422,TEACHING_DAY_REQUIRED);
+      }
       const { data, error } = await client.rpc('plannix_save_academic_year', {
         target_organisation_id: input.organisationId,
         target_academic_year_id: input.academicYearId,
@@ -225,6 +232,7 @@ export function registerAcademicYearRoutes({
         target_end_date: input.endDate,
         target_holidays: input.holidays,
       });
+      if(error?.message==='TEACHING_DAY_REQUIRED')throw publicError(422,TEACHING_DAY_REQUIRED);
       if (error?.code === 'P2001') throw publicError(422, 'This planner uses protected scheduling. Refresh and use schedule publication; this legacy save was not applied.');
       if (error?.code === 'P1002') {
         throw publicError(409, 'Academic-year dates would exclude existing events. Move or remove those events before changing the dates.');

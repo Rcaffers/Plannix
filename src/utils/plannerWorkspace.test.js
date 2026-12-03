@@ -73,3 +73,11 @@ test('typing in familiar Settings during a draft save retains newer local work',
  const api=async(s,path,body)=>{if(path.includes('/workspace?'))return workspace;if(path==='/api/planner/drafts/save'){await waiting;return {requestId:body.requestId,action:'draft_save',timelineId:'timeline',draftId:'draft',revision:1};}throw Error(path);};
  const model=createPlannerWorkspace({scope,api,storage});await model.load();model.edit({...original,classes:[{id:'a',name:'Submitted'}]});const saving=model.save();model.edit({...original,classes:[{id:'a',name:'Typed while saving'}]});release();await saving;assert.equal(model.getSnapshot().document.classes[0].name,'Typed while saving');assert.equal(model.getSnapshot().savedDocument.classes[0].name,'Submitted');assert.equal(model.dirty(),true);
 });
+test('lost first prepare retains the saved teaching-day seed across reload and original receipt recovery',async()=>{
+ const storage=store();let request,prepares=0;
+ const workspace={academicYearId:'year',organisationId:'org',horizonStart:'2026-09-01',horizonEnd:'2027-08-31',savedCalendar:[],selection:null,timelines:[]};
+ const api=async(_scope,path,body)=>{if(path.includes('/workspace?'))return workspace;if(path==='/api/planner/prepare'){prepares++;request=body;throw Error('Lost prepare reply');}if(path.includes('/requests/'))return {state:'committed',result:{action:'prepare',requestId:request.requestId,timelineId:'new-timeline',revision:0}};throw Error(path);};
+ const seed={...emptyPlannerDraft(),cadence:2,periods:[{id:'saved-period',type:'teaching',number:1,startTime:'08:30',endTime:'09:20',enabled:true,visible:true}],editor:{name:'Saved teaching day'}};
+ const first=createPlannerWorkspace({scope,storage,api});await first.load();await first.prepare(seed);assert.equal(prepares,1);assert.equal('seedDocument' in request,false);first.dispose();
+ const recovered=createPlannerWorkspace({scope,storage,api});await recovered.load();await recovered.status();assert.equal(prepares,1);assert.equal(recovered.getSnapshot().document.periods[0].startTime,'08:30');assert.equal(recovered.getSnapshot().document.cadence,2);assert.equal(recovered.getSnapshot().document.editor.name,'Saved teaching day');assert.equal(recovered.getSnapshot().document.effectiveFrom,'2026-09-01');assert.equal(recovered.getSnapshot().pending,null);
+});

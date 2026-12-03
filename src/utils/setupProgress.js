@@ -1,12 +1,12 @@
 export const SETUP_STEPS = [
-  { id: 'year', title: 'Add your academic year', to: '/settings/academic-year', next: '/settings',
-    explanation: 'Set the dates of your school year so the planner knows which weeks to show.',
-    example: 'For example, 2026–27 from September to July.',
-    save: 'Enter a name, start date and end date, then choose Save academic year.' },
-  { id: 'layout', title: 'Set your school day', to: '/settings', next: '/classes',
-    explanation: 'Choose your teaching periods, day start, breaks and timetable cycle.',
+  { id: 'layout', title: 'Teaching day', to: '/settings', next: '/settings/academic-year',
+    explanation: 'Choose and save your periods, school-day start, breaks, lunch and week cycle before creating an academic year.',
     example: 'For example, five 60-minute periods starting at 08:30.',
-    save: 'Review the required timetable name, periods and times, then choose Save timetable layout.' },
+    save: 'Review your teaching day, then choose Save timetable layout.' },
+  { id: 'year', title: 'Academic year', to: '/settings/academic-year', next: '/classes',
+    explanation: 'After saving your teaching day, create your academic year and enter its dates.',
+    example: 'For example, 2026–27 from September to July.',
+    save: 'Choose Create academic year, enter a name, start date and end date, then choose Save academic year.' },
   { id: 'classes', title: 'Add your classes', to: '/classes', next: '/classes/input',
     explanation: 'List the classes you teach before placing them in the timetable.',
     example: 'For example, 9A Maths, three lessons each week.',
@@ -32,7 +32,7 @@ export function setupCompletion({ yearSaved, yearSelected = yearSaved, layoutSav
   recurringReady, recurring, timetableUnsaved }) {
   return {
     year: Boolean(yearSaved),
-    layout: Boolean(yearSelected && layoutSaved),
+    layout: Boolean(layoutSaved),
     classes: Boolean(yearSelected && classesLoaded && savedClasses?.length),
     placements: Boolean(yearSelected && layoutSaved && recurringReady && !timetableUnsaved
       && recurring?.some(week => week.sessions?.some(session => session.classId))),

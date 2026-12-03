@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { safeRequestReference } from '../utils/requestReference';
 import { DEFAULT_ACADEMIC_YEAR, normalizeAcademicYear, selectCurrentAcademicYear } from '../utils/academicYear';
-import { fetchAcademicYears, fetchAcademicYearPlan, saveAcademicYearPlan } from '../utils/api';
+import { fetchAcademicYears, fetchAcademicYearPlan, saveAcademicYearPlan, fetchTeachingDay } from '../utils/api';
 import { beginSetupGuidanceSave, finishSetupGuidanceSave } from '../utils/setupGuidance';
 
 const AcademicYearContext = createContext(null);
@@ -16,6 +16,18 @@ export function AcademicYearProvider({ children, user }) {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [requestReference, setRequestReference] = useState('');
+  const [teachingDay,setTeachingDay]=useState({status:'loading',valid:false,applicable:true});
+  const [creationBlocked,setCreationBlocked]=useState(false);
+  const dayGeneration=useRef(0);
+  const dayScope=useRef('');dayScope.current=`${user?.id||''}:${organisationId||''}`;
+  const refreshTeachingDay=useCallback(async()=>{
+    const scope=`${user?.id||''}:${organisationId||''}`,ticket=++dayGeneration.current;
+    if(!user?.id||!organisationId)return null;
+    try{const result=await fetchTeachingDay(organisationId);if(ticket!==dayGeneration.current||dayScope.current!==scope)return null;setTeachingDay({...result,status:'ready',scope});if(result.valid||!result.applicable)setCreationBlocked(false);return result;}
+    catch(error){if(ticket===dayGeneration.current&&dayScope.current===scope)setTeachingDay({status:'error',valid:false,applicable:true,scope,error:'Could not check your saved teaching day. Please retry.'});return null;}
+  },[user?.id,organisationId]);
+  useEffect(()=>{setTeachingDay({status:'loading',valid:false,applicable:true,scope:dayScope.current});setCreationBlocked(false);void refreshTeachingDay();return()=>{dayGeneration.current++;};},[refreshTeachingDay]);
+  const checkTeachingDay=useCallback(async()=>{const scope=dayScope.current;const day=await refreshTeachingDay();if(dayScope.current!==scope)return false;if(!day||day.applicable&&!day.valid){setCreationBlocked(true);return false;}return true;},[refreshTeachingDay]);
   const generation = useRef(0);
   const saving = useRef(false);
   const changeGuards = useRef(new Set());
@@ -99,7 +111,9 @@ export function AcademicYearProvider({ children, user }) {
     return loaded;
   }, [approveAcademicYearChange, loadYear, selectedAcademicYearId]);
 
-  const createAcademicYear = useCallback(() => {
+  const createAcademicYear = useCallback(async (beforeReset=()=>true) => {
+    if (!await checkTeachingDay()) return false;
+    if(!beforeReset())return false;
     if (!approveAcademicYearChange()) return false;
     generation.current += 1;
     setSelectedAcademicYearId(null);
@@ -107,7 +121,7 @@ export function AcademicYearProvider({ children, user }) {
     setError('');
     setRequestReference('');
     return true;
-  }, [approveAcademicYearChange]);
+  }, [approveAcademicYearChange,checkTeachingDay]);
 
   const saveAcademicYear = useCallback(async (plan) => {
     if (saving.current || !organisationId) return null;
@@ -118,6 +132,8 @@ export function AcademicYearProvider({ children, user }) {
     setError('');
     setRequestReference('');
     try {
+      if(!plan.id&&!await checkTeachingDay())return null;
+      if(expectedGeneration!==generation.current)return null;
       const result = await saveAcademicYearPlan(organisationId, normalizeAcademicYear(plan));
       if (expectedGeneration !== generation.current) return null;
       const savedPlan = normalizeAcademicYear({ ...plan, id: result.academicYearId });
@@ -142,15 +158,16 @@ export function AcademicYearProvider({ children, user }) {
       saving.current = false;
       if (expectedGeneration === generation.current) setIsSaving(false);
     }
-  }, [organisationId, loadYear, user?.id]);
+  }, [organisationId, loadYear, user?.id,checkTeachingDay]);
 
   const reloadAcademicYear = useCallback(()=>loadYear(selectedAcademicYearId),[loadYear,selectedAcademicYearId]);
 
   const value = useMemo(() => ({
+    teachingDay:teachingDay.scope===dayScope.current?teachingDay:{status:'loading',valid:false,applicable:true},creationBlocked,refreshTeachingDay,
     reloadAcademicYear, organisationId, academicYears, selectedAcademicYearId, academicYear, isLoading, isSaving, error, requestReference,
     selectAcademicYear, createAcademicYear, saveAcademicYear, clearUserAcademicYear,
     registerAcademicYearChangeGuard,
-  }), [reloadAcademicYear, organisationId, academicYears, selectedAcademicYearId, academicYear, isLoading, isSaving, error, requestReference,
+  }), [teachingDay,creationBlocked,refreshTeachingDay,reloadAcademicYear, organisationId, academicYears, selectedAcademicYearId, academicYear, isLoading, isSaving, error, requestReference,
     selectAcademicYear, createAcademicYear, saveAcademicYear, clearUserAcademicYear,
     registerAcademicYearChangeGuard]);
   return <AcademicYearContext.Provider value={value}>{children}</AcademicYearContext.Provider>;

@@ -17,7 +17,7 @@ import './Settings.css';
 export default function AcademicYear({ userId, draftMode = false, onDraftChange, draftValue, savedDraftHolidays = [], onDatesSaved, dateEditBlocked = false, dateEditBusy = false }) {
   const newHolidayId = draftMode ? () => crypto.randomUUID() : legacyHolidayId;
   const {
-    academicYears, selectedAcademicYearId, academicYear, isLoading, isSaving, error, requestReference,
+    teachingDay,creationBlocked,refreshTeachingDay,academicYears, selectedAcademicYearId, academicYear, isLoading, isSaving, error, requestReference,
     selectAcademicYear, createAcademicYear, saveAcademicYear, organisationId, reloadAcademicYear, dateCorrectionsAllowed,
   } = useAcademicYear();
   const [localDraft, setLocalDraft] = useState(academicYear);
@@ -145,12 +145,11 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
     await selectAcademicYear(nextId || null);
   }
 
-  function handleCreate() {
-    if (!approveDiscard()) return;
+  async function handleCreate() {
+    if(await createAcademicYear(approveDiscard)===false)return;
     setSavedFlash(false);
     setFormError('');
     setReviewScope(value => value + 1);
-    createAcademicYear();
   }
 
   function addHoliday(holidayType = 'school') {
@@ -428,6 +427,7 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
           </div>
           <button type="button" className="add-row-button" onClick={handleCreate} disabled={isLoading || isSaving}>Create academic year</button>
         </div>
+        {creationBlocked&&<p role="alert" className="settings-hint settings-hint--error">{teachingDay?.status==='error'?'Could not check your saved teaching day. Please retry.':'Set up and save your teaching day before creating an academic year.'} <Link to="/settings">Set up teaching day</Link>{teachingDay?.status==='error'&&<button type="button" className="settings-reset" onClick={()=>refreshTeachingDay?.()}>Try again</button>}</p>}
         {isLoading ? <p role="status" className="visually-hidden">Loading academic years…</p> : null}
         {error ? <p ref={saveErrorRef} tabIndex={-1} className="settings-hint settings-hint--error" role="alert">{error}</p> : null}
         {error && requestReference ? <p className="settings-hint">Support reference: <code>{requestReference}</code></p> : null}

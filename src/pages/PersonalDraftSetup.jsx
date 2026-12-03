@@ -2,10 +2,11 @@ import SettingsPageLoading from '../components/SettingsPageLoading';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAcademicYear, AcademicYearContextValue } from '../context/AcademicYearContext';
-import { TimetableLayoutContextValue } from '../context/TimetableLayoutContext';
+import { TimetableLayoutContextValue,useTimetableLayout } from '../context/TimetableLayoutContext';
 import { ClassContextValue } from '../context/ClassContext';
 import { TimetableSessionContextValue } from '../context/TimetableSessionContext';
 import { createPlannerWorkspace } from '../utils/plannerWorkspace';
+import { teachingDaySeed } from '../utils/teachingDaySetup';
 import { plannerApi } from '../utils/plannerApi';
 import { editorLayout, layoutMatchesDraft, layoutDocument, draftClassEntries, classesDocument, recurringDraft, placedDocument, buildRowSegments, buildDayColumnLabels } from '../utils/personalDraftAdapters';
 import { createDefaultLayoutDraft } from '../utils/timetableLayoutPersistence';
@@ -45,6 +46,7 @@ function ApplyTimetableDialog({model,onClose,children}) {
  </dialog>;
 }
 export function PersonalDraftSetupView({model,scope,year,screen}) {
+ const savedDay=useTimetableLayout();
  const location=useLocation();const s=useSyncExternalStore(model.subscribe,model.getSnapshot);const d=s.document;
  const [applying,setApplying]=useState(false);const applyButton=useRef(null);
  const closeApply=()=>{setApplying(false);requestAnimationFrame(()=>applyButton.current?.focus());};
@@ -54,10 +56,11 @@ export function PersonalDraftSetupView({model,scope,year,screen}) {
  const closureIds=useRef(new Map());
  const asClosures=value=>value.holidays.map(h=>{let id=h.id;if(!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id)){if(!closureIds.current.has(id))closureIds.current.set(id,crypto.randomUUID());id=closureIds.current.get(id);}return {id,label:h.label,start:h.startDate,end:h.endDate,holidayType:h.holidayType,closureType:d.closures.some(c=>c.id===id)?(d.closures.find(c=>c.id===id).closureType??null):(s.workspace.savedCalendar.find(c=>c.id===id)?.closureType??null)};});
  const section=screen||(location.pathname==='/setup'?'setup':location.pathname==='/classes/input'?'input':location.pathname==='/classes'?'classes':location.pathname==='/settings/academic-year'?'year':location.pathname.endsWith('/publish')?'publish':'settings');
- const edit=doc=>model.edit(doc);const save=async()=>{const ticket=beginSetupGuidanceSave(scope.userId,section==='settings'?'layout':section==='classes'?'classes':section==='year'?'year':'placements');await model.save();const ok=!model.getSnapshot().pending&&!model.getSnapshot().error;if(ok)finishSetupGuidanceSave(ticket);return ok;};
+ const edit=doc=>model.edit(doc);const save=async()=>{const ticket=beginSetupGuidanceSave(scope.userId,section==='settings'?'layout':section==='classes'?'classes':section==='year'?'year':'placements');await model.save();const ok=!model.getSnapshot().pending&&!model.getSnapshot().error;if(ok){finishSetupGuidanceSave(ticket);void year.refreshTeachingDay?.();}return ok;};
  const loadSaved=()=>model.select(s.draftId,true);
  if(!s.loaded||!s.workspace)return <SettingsPageLoading/>;
- if(!d)return <SettingsPageLoading loading={false}><label className="settings-field">Academic year<select value={scope.academicYearId} onChange={e=>year.selectAcademicYear(e.target.value)}>{year.academicYears.map(y=><option key={y.id} value={y.id}>{y.label}</option>)}</select></label><p>Create an empty saved timetable draft. Your current timetable stays unchanged.</p><button className="settings-save" disabled={busy} onClick={()=>model.prepare()}>Create empty timetable draft</button><Link to="/settings/academic-year">Academic year</Link></SettingsPageLoading>;
+ if(!d&&(savedDay.isLoading||savedDay.error||savedDay.loadedAcademicYearId!==scope.academicYearId))return <SettingsPageLoading loading={!savedDay.error} error={savedDay.error} onRetry={savedDay.reload}/>;
+ if(!d)return <SettingsPageLoading loading={false}><label className="settings-field">Academic year<select value={scope.academicYearId} onChange={e=>year.selectAcademicYear(e.target.value)}>{year.academicYears.map(y=><option key={y.id} value={y.id}>{y.label}</option>)}</select></label><p>Create an empty saved timetable draft. Your current timetable stays unchanged.</p><button className="settings-save" disabled={busy} onClick={()=>model.prepare(teachingDaySeed(savedDay,scope.academicYearId))}>Create empty timetable draft</button><Link to="/settings/academic-year">Academic year</Link></SettingsPageLoading>;
  if(!layoutMatchesDraft(d))return <SettingsPageLoading loading={false}><p role="alert">This saved draft has a period layout that the current setup form cannot represent exactly. It has not been changed. Review its periods before continuing.</p></SettingsPageLoading>;
  const layout=editorLayout(d);const entries=draftClassEntries(d);
  const rooms={rooms:d.rooms.map(r=>({...r,isActive:r.active})),loaded:true,loading:false,saving:!!s.busy,canManage:!busy,uncertain:!!s.pending,error:'',message:'Room changes are saved in this timetable draft.',reload:async()=>true,save:async (roomId,value)=>{if(busy)return false;const id=roomId||crypto.randomUUID();edit({...d,rooms:roomId?d.rooms.map(r=>r.id===id?{...r,name:value.name}:r):[...d.rooms,{id,name:value.name,active:true}]});return save();},remove:async id=>{if(d.lines.some(l=>l.roomId===id))return false;edit({...d,rooms:d.rooms.filter(r=>r.id!==id),...(d.editor?{editor:{...d.editor,classes:d.editor.classes.map(c=>c.defaultRoomId===id?{...c,defaultRoomId:null}:c)}}:{})});return save();}};

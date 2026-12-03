@@ -20,8 +20,8 @@ export function useSetupCompletion() {
     yearSaved: year.academicYears.length > 0 && !year.isLoading,
     yearSelected: year.selectedAcademicYearId && year.academicYears.some(item => item.id === year.selectedAcademicYearId)
       && !year.isLoading,
-    layoutSaved: layout.isPersisted && layout.loadedAcademicYearId === year.selectedAcademicYearId
-      && !layout.isLoading,
+    layoutSaved: year.teachingDay?.valid===true || (layout.isPersisted && layout.loadedAcademicYearId === year.selectedAcademicYearId
+      && !layout.isLoading),
     classesLoaded: classes.isLoaded && classes.loadedAcademicYearId === year.selectedAcademicYearId
       && !classes.isLoading,
     savedClasses: classes.authoritativeEntries,
@@ -95,7 +95,7 @@ export default function SetupGuide({ userId, stepId, children, draftMode = false
         {step.example ? <p>{step.example}</p> : null}
         <p>{step.save}</p>{draftMode && <p>These changes are saved to your timetable draft. Go to Input classes and choose Finish timetable setup or Apply timetable changes. The first timetable uses your saved academic-year start. Later changes can start on any future date, including midweek. Preview all pending Settings and holiday edits and review affected lesson plans before applying.</p>}
         {completed ? <p className="setup-guide-done">Saved. {stepId === 'year' && !yearSelected
-          ? 'Select a saved year on this page before continuing to your school day.' : null}</p>
+          ? 'Select a saved year on this page before continuing to classes.' : null}</p>
           : loading || unavailable ? <p>We’ll confirm this step after its saved settings load.</p> : null}
         {step.optional ? <p>After saving, return to your checklist.</p> : null}
         <footer className="setup-guide-footer" aria-label="Setup navigation">

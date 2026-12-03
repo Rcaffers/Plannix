@@ -54,7 +54,7 @@ export function createPlannerWorkspace({ scope, api, storage, uuid = () => crypt
   async function finish(receipt, pending) {
     if (disposed) return;
     if (!receipt || receipt.requestId !== pending.body.requestId || !receipt.timelineId || receipt.action !== pending.action || !Number.isSafeInteger(receipt.revision) || receipt.revision < 0 || (pending.action !== 'prepare' && receipt.timelineId !== state.timelineId)) throw new Error('The original request could not be confirmed.');
-    if (pending.action === 'prepare') emit({ timelineId: receipt.timelineId, draftId: uuid(), revision: null, document: {...firstDraftDates(emptyPlannerDraft(),state.workspace,null),closures:clone(state.workspace?.savedCalendar||[])}, savedDocument: null, choices: {}, preview: null });
+    if (pending.action === 'prepare') emit({ timelineId: receipt.timelineId, draftId: uuid(), revision: null, document: {...firstDraftDates(pending.seedDocument||emptyPlannerDraft(),state.workspace,null),closures:clone(state.workspace?.savedCalendar||[])}, savedDocument: null, choices: {}, preview: null });
     if (pending.action === 'draft_save') {
       if (receipt.draftId !== pending.body.draftId) throw new Error('Draft confirmation does not match.');
       emit({ revision: receipt.revision, savedDocument: clone(pending.body.document), preview: null, message: 'Draft saved.' });
@@ -63,9 +63,9 @@ export function createPlannerWorkspace({ scope, api, storage, uuid = () => crypt
     emit({ pending: null });
   }
   const stash = () => state.document ? { timelineId:state.timelineId,draftId:state.draftId,revision:state.revision,document:clone(state.document),savedDocument:state.savedDocument,choices:state.choices } : null;
-  async function mutate(action, path, body) {
+  async function mutate(action, path, body, recovery={}) {
     if (!active()) return;
-    const pending = { action, path, body: { academicYearId: scope.academicYearId, ...body, requestId: uuid() } };
+    const pending = { ...recovery, action, path, body: { academicYearId: scope.academicYearId, ...body, requestId: uuid() } };
     emit({ pending, busy: action, error: '', message: '' });
     if (state.storageError) { emit({ pending: null, busy: '', error: 'Browser storage is unavailable. Keep this page open; publishing is disabled.' });return; }
     try { await finish(await call(path, pending.body), pending); }
@@ -98,7 +98,7 @@ export function createPlannerWorkspace({ scope, api, storage, uuid = () => crypt
     edit(document) { if (JSON.stringify(document) === JSON.stringify(state.document)) return; if (!state.busy || state.busy === 'draft_save') emit({ document: clone(document), preview: null, error: '', stale: false }); },
     choose(id, checked = true) { const item = state.preview?.reconciliation?.items.find(i => i.occurrenceId === id && i.requiresDecision); if (item && !state.pending && !state.busy && !checked) { const next={...state.choices};delete next[id];emit({choices:next});return; } if (item && !state.pending && !state.busy) emit({ choices: { ...state.choices, [id]: { choice: 'retain_cancelled', token: item.reviewToken, confirmed: true } } }); },
     focus() { if (state.preview && !state.pending && !state.busy) emit({ stale: true, message: 'Refresh the preview after editing any lesson plan in another tab.' }); },
-    prepare: () => { if (state.document && active()) { const copy=stash();emit({backup:copy,vault:{...state.vault,[copy.draftId]:copy}}); } return mutate('prepare', '/prepare', {}); },
+    prepare: seedDocument => { if (state.document && active()) { const copy=stash();emit({backup:copy,vault:{...state.vault,[copy.draftId]:copy}}); } return mutate('prepare', '/prepare', {},seedDocument?{seedDocument}:{}); },
     save: () => {const doc=firstDraftDates(state.document,state.workspace,state.workspace?.timelines.find(t=>t.id===state.timelineId));if(JSON.stringify(doc)!==JSON.stringify(state.document))emit({document:doc});return mutate('draft_save','/drafts/save',{timelineId:state.timelineId,draftId:state.draftId,expectedRevision:state.revision,document:clone(doc)});},
     preview,
     canPublish() { const p = state.preview; return active() && !dirty() && !state.stale && p?.publishable === true && (p.reconciliation?.items || []).filter(i => i.requiresDecision).every(i => state.choices[i.occurrenceId]?.confirmed && state.choices[i.occurrenceId]?.token === i.reviewToken) && sameDecisions(p.reconciliation?.decisions || [], Object.entries(state.choices).filter(([,c]) => c.confirmed).map(([occurrenceId,c]) => ({ occurrenceId, choice: c.choice }))); },
