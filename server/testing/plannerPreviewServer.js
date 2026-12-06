@@ -18,13 +18,14 @@ const lit = x => x == null ? 'null' : "'"+String(typeof x === 'object' ? JSON.st
 const owner=n=>'01000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const year=n=>'21000000-0000-4000-8000-'+String(n===5?2:1).padStart(12,'0');
 const sigs={plannix_lesson_destination_periods:['target_year:uuid','target_timeline:uuid','target_date:date'],plannix_read_lesson_week:['target_year:uuid','target_monday:date','target_timeline:uuid'],plannix_preview_lesson_edit:['target_year:uuid','target_timeline:uuid','preview_id:uuid','command:jsonb'],plannix_commit_lesson_edit:['target_year:uuid','preview_id:uuid','request_id:uuid','candidate_hash:text'],plannix_schedule_workspace:['target_year:uuid'],plannix_prepare_schedule:['target_year:uuid','request_id:uuid'],plannix_save_schedule_draft:['target_year:uuid','target_timeline:uuid','draft_id:uuid','expected_revision:bigint','request_id:uuid','document:jsonb'],plannix_read_schedule_draft:['target_year:uuid','draft_id:uuid'],plannix_preview_schedule:['target_year:uuid','target_timeline:uuid','preview_id:uuid','action:text','expected_revision:bigint','expected_selection_revision:bigint','candidate:jsonb'],plannix_commit_schedule:['target_year:uuid','preview_id:uuid','request_id:uuid','candidate_hash:text'],plannix_schedule_request_status:['target_year:uuid','request_id:uuid'],plannix_read_schedule_week:['target_year:uuid','target_monday:date','target_timeline:uuid']};
-export async function createPlannerPreviewServer(container, {dated = false,consumers = false} = {}) {
+export async function createPlannerPreviewServer(container, {dated = false,consumers = false,database = 'postgres'} = {}) {
+  if(database!=='postgres'&&!/^lesson_ui_[a-f0-9]{10}$/.test(database))throw new Error('Only a fresh lesson UI clone is accepted.');
   if (!/^plannix-timetable-p1-[a-f0-9]+$/.test(container || '')) throw new Error('Only runner-owned disposable containers are accepted.');
   const checked=spawnSync('docker',['inspect',container],{encoding:'utf8'});if(checked.status!==0)throw new Error('Disposable container unavailable.');
   const c=JSON.parse(checked.stdout)[0];if(c.Config.Labels['plannix.timetable.p1']!=='true'||c.HostConfig.NetworkMode!=='none'||Object.keys(c.HostConfig.PortBindings||{}).length)throw new Error('Database must be isolated and labelled.');
   async function sql(source) {
     return new Promise((resolve,reject)=>{
-      const child=spawn('docker',['exec','-i',container,'psql','-X','-qAt','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose'],{stdio:['pipe','pipe','pipe']});let stdout='',stderr='';
+      const child=spawn('docker',['exec','-i',container,'psql','-X','-qAt','-U','postgres','-d',database,'-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose'],{stdio:['pipe','pipe','pipe']});let stdout='',stderr='';
       const timer=setTimeout(()=>{child.kill();reject(new Error('Disposable SQL timed out.'));},120000);
       child.stdout.on('data',b=>stdout+=b);child.stderr.on('data',b=>stderr+=b);child.on('error',reject);child.on('close',status=>{clearTimeout(timer);resolve({status,stdout:stdout.trim(),stderr});});child.stdin.end(source);
     });

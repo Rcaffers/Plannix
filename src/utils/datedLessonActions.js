@@ -22,3 +22,18 @@ export function datedActionCommand(week,lesson,action,params={}){
  if(action==='swap'){if(!params.otherId||!params.otherExpected)throw Error('Choose the other dated lesson.');Object.assign(command,{otherId:params.otherId,otherExpected:params.otherExpected});}
  return command;
 }
+
+// A direct push still seals and validates the existing server preview before
+// committing. Keep the same request/status recovery and reject concurrent clicks.
+const pushingEditors=new WeakSet();
+export async function pushSavedLesson(editor,week,lesson){
+ const state=editor.getSnapshot();
+ if(pushingEditors.has(editor)||state.busy||state.pending||state.storageError)return false;
+ pushingEditors.add(editor);
+ try{
+  if(!await editor.previewOperation(week,lesson,'push'))return false;
+  const op=editor.getSnapshot().operation;
+  if(op?.action!=='push'||op.occurrenceId!==lesson.id||!op.preview)return false;
+  return await editor.applyOperation();
+ }finally{pushingEditors.delete(editor);}
+}

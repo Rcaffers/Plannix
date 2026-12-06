@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {planningTransfer,datedActionCommand,ukActionDate} from './datedLessonActions.js';
+import {planningTransfer,datedActionCommand,ukActionDate,pushSavedLesson} from './datedLessonActions.js';
 import {createDatedLessonEditor} from './datedLessonEditor.js';
 import {addDays,mondayOf,lessonDraft} from './datedTimetable.js';
 const scope={userId:'owner',organisationId:'org',academicYearId:'year',timelineId:'timeline',previewTimeline:true};
@@ -38,3 +38,10 @@ test('a definitive stale rejection with storage loss is cleared only after local
 test('partially entered destination input survives model reconstruction without a write',()=>{const h=harness();h.create().setOperation({occurrenceId:pivot.id,action:'move',params:{dateText:'09/12/'},preview:null});assert.equal(h.create().getSnapshot().operation.params.dateText,'09/12/');assert.equal(h.calls.length,0);});
 
 test('retirement clears the action review payload as well as pending saves and local drafts',()=>{const h=harness(),m=h.create();m.setOperation({occurrenceId:pivot.id,action:'push',params:{},preview:{changes:[{before:lessonDraft(pivot)}]}});m.retire();assert.equal(m.getSnapshot().operation,null);assert.equal(m.getSnapshot().pending,null);assert.deepEqual(m.getSnapshot().drafts,{});m.setOperation({occurrenceId:pivot.id,action:'cancel'});assert.equal(m.getSnapshot().operation,null);});
+
+test('direct push seals the existing server preview and commits once without a separate UI apply',async()=>{const h=harness(),m=h.create();const [first,duplicate]=await Promise.all([pushSavedLesson(m,h.week,pivot),pushSavedLesson(m,h.week,pivot)]);assert.equal(first,true);assert.equal(duplicate,false);assert.equal(h.calls.filter(c=>c.path.endsWith('/preview')).length,1);assert.equal(h.calls.filter(c=>c.path.endsWith('/commit')).length,1);assert.equal(m.getSnapshot().operation,null);});
+test('direct push preserves unsaved planning and does not call a mutation',async()=>{const h=harness(),m=h.create();m.edit(pivot,{...lessonDraft(pivot),notes:'Unsaved direct push'});assert.equal(await pushSavedLesson(m,h.week,pivot),false);assert.equal(h.calls.length,0);assert.equal(m.draft(pivot).notes,'Unsaved direct push');});
+test('direct push stops on stale readback without committing',async()=>{const h=harness(),m=h.create();h.staleRead();assert.equal(await pushSavedLesson(m,h.week,pivot),false);assert.equal(h.calls.filter(c=>c.path.endsWith('/commit')).length,0);assert.match(m.getSnapshot().error,/changed while previewing/);});
+test('uncertain direct push retains original receipt across reload and never resubmits',async()=>{const h=harness();let m=h.create();h.drop();assert.equal(await pushSavedLesson(m,h.week,pivot),false);const pending=m.getSnapshot().pending;assert.equal(pending.kind,'push');m=h.create();assert.equal(await pushSavedLesson(m,h.week,pivot),false);assert.equal(await m.status(),false);h.confirm();assert.equal(await m.status(),true);assert.equal(h.calls.filter(c=>c.path.endsWith('/commit')).length,1);assert.ok(h.calls.filter(c=>c.path.includes('/requests/')).every(c=>c.path.includes(pending.requestId)));});
+
+test('definitively rejected direct push drops its stale preview without replay',async()=>{const h=harness(),m=h.create();h.staleCommit();assert.equal(await pushSavedLesson(m,h.week,pivot),false);assert.equal(m.getSnapshot().pending,null);assert.equal(m.getSnapshot().operation.preview,null);assert.equal(h.calls.filter(c=>c.path.endsWith('/commit')).length,1);});
