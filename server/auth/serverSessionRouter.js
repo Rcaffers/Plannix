@@ -22,10 +22,20 @@ const INVALID_CALLBACK_HTML = `<!doctype html><html lang="en"><head><meta charse
 <p>Return to Plannix to start again or request a new link.</p>
 <p><a href="/">Return to Plannix</a></p></main></body></html>`;
 
+function browserCallback(req) {
+  return /(?:^|,)\s*text\/html(?:\s*;|\s*,|\s*$)/i.test(req.get('accept') || '');
+}
+function confirmationFallback(res,status='unavailable') {
+  // Fixed same-origin destination; never echo a provider response or callback URL.
+  return res.redirect(303,'/email-confirmation?status='+status);
+}
+
 function rejectCallback(req,res) {
   // A top-level email-link navigation accepts HTML. Programmatic callers keep
   // the existing generic JSON error. Neither response includes query data.
-  if (/(?:^|,)\s*text\/html(?:\s*;|\s*,|\s*$)/i.test(req.get('accept') || '')) {
+  if (browserCallback(req)) {
+    if (new URL(req.originalUrl,'https://callback.invalid').searchParams.get('kind')==='confirmation')
+      return confirmationFallback(res);
     return res.status(400).type('html').send(INVALID_CALLBACK_HTML);
   }
   throw fail(400,'Authentication callback is invalid.');
@@ -517,11 +527,18 @@ export function createServerSessionRouter({ repository, identity, origin, csrfKe
       diagnostic('query_invalid',callbackQueryReason(pairs));
       return rejectCallback(req,res);
     }
-    const chosen = await resolve(req,res);
-    await rate(req,'callback',chosen);
     const kind = pairs.get('kind');
-    const claimed = await repository.claimCallback(chosen.header,{ state:pairs.get('state'),
-      flowId:pairs.get('sb_flow_id'),kind });
+    let chosen,claimed;
+    try {
+      chosen = await resolve(req,res);
+      await rate(req,'callback',chosen);
+      claimed = await repository.claimCallback(chosen.header,{state:pairs.get('state'),
+        flowId:pairs.get('sb_flow_id'),kind});
+    } catch(error) {
+      if (kind==='confirmation' && browserCallback(req) && error?.status!==429)
+        return confirmationFallback(res);
+      throw error;
+    }
     if (claimed.state!=='claimed') {
       diagnostic('claim_rejected',CALLBACK_CLAIM_OUTCOMES.has(claimed.state)
         ? claimed.state : 'other');
@@ -540,8 +557,15 @@ export function createServerSessionRouter({ repository, identity, origin, csrfKe
       if (settled.state!=='created') throw fail(409,'Authentication changed. Reload and try again.');
       res.append('Set-Cookie',settled.setCookie);
       return res.redirect(303,result.kind==='recovery'?'/reset-password'
-        : result.redirectType==='email_change'?'/profile':'/settings');
-    } catch(error) { await repository.settle(claimed.intentId,'failed').catch(() => {}); throw error; }
+        : result.redirectType==='email_change'?'/profile':'/setup');
+    } catch(error) {
+      await repository.settle(claimed.intentId,'failed').catch(() => {});
+      if (kind==='confirmation' && browserCallback(req))
+        return confirmationFallback(res,error?.kind==='callback_expired'?'expired':'unavailable');
+      if (browserCallback(req) && ['callback_expired','callback_invalid'].includes(error?.kind))
+        return rejectCallback(req,res);
+      throw error;
+    }
   }));
 
   router.post('/recovery/password',wrap(async(req,res) => {

@@ -191,6 +191,10 @@ export function createServerSupabaseIdentity({ url, publishableKey, secretKey,
     },
     async exchange({ code, flowId, verifier }) {
       const result = await client({ initialVerifier: verifier, flowId }).auth.exchangeCodeForSession(code, { flowId });
+      if (['flow_state_expired','flow_state_not_found','otp_expired','bad_code_verifier'].includes(result.error?.code)) {
+        throw Object.assign(new Error('This sign-in link is no longer available. Please log in again.'),
+          {kind:result.error.code==='bad_code_verifier'?'callback_invalid':'callback_expired',status:400,safe:true});
+      }
       if (result.error || !result.data?.session || !result.data?.user) throw timeoutError();
       if (result.data.redirectType === 'recovery') {
         const checked = await client().auth.getUser(result.data.session.access_token);

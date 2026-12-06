@@ -418,10 +418,10 @@ test('expired and reused browser recovery links show a fixed useful page without
     const expiredConfirmation=await ctx.request('/callback?kind=confirmation&error_code=otp_expired'
       + '&error_description=private-confirmation-value',{originHeader:null,
         headers:{Accept:'text/html'}});
-    assert.equal(expiredConfirmation.status,400);
-    assert.match(expiredConfirmation.html,/email link is invalid or has expired/i);
-    assert.match(expiredConfirmation.html,/start again or request a new link/i);
-    assert.doesNotMatch(expiredConfirmation.html,/private-confirmation-value|confirmation/);
+    assert.equal(expiredConfirmation.status,303);
+    assert.equal(expiredConfirmation.location,'/email-confirmation?status=unavailable');
+    assert.deepEqual(expiredConfirmation.cookies,[]);
+    assert.equal(expiredConfirmation.cache,'no-store');
     assert.equal(ctx.identity.calls.filter(call=>call[0]==='exchange').length,0);
 
     const boot=await ctx.request('/bootstrap');
@@ -711,7 +711,7 @@ test('confirmation callback is one-use and recovery cookie cannot authorize ordi
     const path=`/callback?state=${destination.searchParams.get('state')}&kind=confirmation&sb_flow_id=${flowId}&code=abc`;
     const confirmed=await ctx.request(path,{cookie:marker,originHeader:null});
     assert.equal(confirmed.status,303);
-    assert.equal(confirmed.location,'/settings');
+    assert.equal(confirmed.location,'/setup');
     assert.equal((await ctx.request(path,{cookie:marker,originHeader:null})).status,400);
     const confirmedCookie=confirmed.cookies[0].split(';')[0];
     assert.equal((await ctx.request('/status',{cookie:`${marker}; ${confirmedCookie}`})).body.authenticated,true);
@@ -922,5 +922,28 @@ test('public signup rejects school, organisation and role provisioning fields be
    assert.equal(response.status,400);assert.deepEqual(response.body,{message:'Authentication request is invalid.'});
   }
   assert.equal(ctx.identity.calls.filter(c=>c[0]==='signup').length,0);
+ }finally{await ctx.close();}
+});
+
+test('browser signup exchange failures return a fixed recovery route without token leakage or cookies',async()=>{
+ for(const kind of ['callback_expired','callback_invalid','unavailable']){
+  const identity=fakeIdentity();identity.exchange=async()=>{throw Object.assign(Error('private-provider-message'),{kind,status:400});};
+  const ctx=await fixture({identity});
+  try{
+   const boot=await ctx.request('/bootstrap');await ctx.request('/signup',{method:'POST',cookie:marker,csrf:boot.body.csrfToken,body:{firstName:'Synthetic',lastName:'Teacher',email:'synthetic@example.test',password:'synthetic-password'}});
+   const url=new URL(ctx.identity.calls.find(c=>c[0]==='signup')[1]);const path='/callback?state='+url.searchParams.get('state')+'&kind=confirmation&sb_flow_id='+flowId+'&code=private-test-code';
+   const r=await ctx.request(path,{cookie:marker,originHeader:null,headers:{Accept:'text/html'}});
+   assert.equal(r.status,303);assert.equal(r.location,'/email-confirmation?status='+(kind==='callback_expired'?'expired':'unavailable'));assert.equal(r.cache,'no-store');assert.deepEqual(r.cookies,[]);assert.doesNotMatch(r.location,/private|code=|state=|flow_id/);assert.equal(ctx.repository.current(),null);
+   const reused=await ctx.request(path,{cookie:marker,originHeader:null,headers:{Accept:'text/html'}});assert.equal(reused.location,'/email-confirmation?status=unavailable');
+  }finally{await ctx.close();}
+ }
+});
+
+test('confirmation without its signup browser offers login without accepting the link or clearing cookies',async()=>{
+ const ctx=await fixture();
+ try{
+  const path='/callback?state='+randomUUID()+'&kind=confirmation&sb_flow_id='+flowId+'&code=private-link-code';
+  const html=await ctx.request(path,{originHeader:null,headers:{Accept:'text/html'}});assert.equal(html.status,303);assert.equal(html.location,'/email-confirmation?status=unavailable');assert.deepEqual(html.cookies,[]);assert.equal(ctx.identity.calls.filter(c=>c[0]==='exchange').length,0);
+  const api=await ctx.request(path,{originHeader:null});assert.equal(api.status,401);assert.deepEqual(api.body,{message:'Authentication was not accepted.'});
  }finally{await ctx.close();}
 });

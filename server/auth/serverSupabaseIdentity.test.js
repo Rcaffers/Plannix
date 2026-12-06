@@ -23,7 +23,7 @@ function interceptedIdentity({ failureStage, errorCode = 'unexpected_failure' } 
     if (url.pathname.endsWith('/signup')) return json({user,session:null});
     if (url.pathname.endsWith('/recover')) return json({});
     if (url.pathname.endsWith('/token') && url.searchParams.get('grant_type')==='password') return json(session);
-    if (url.pathname.endsWith('/token') && url.searchParams.get('grant_type')==='pkce') return json(session);
+    if (url.pathname.endsWith('/token') && url.searchParams.get('grant_type')==='pkce') return failureStage==='pkce_exchange'?json({error_code:errorCode,msg:'private-provider-response'},422):json(session);
     if (url.pathname.endsWith('/token') && url.searchParams.get('grant_type')==='refresh_token') return json(session);
     if (url.pathname.endsWith('/user') && init.method==='PUT')
       return failureStage==='password_update'
@@ -186,4 +186,13 @@ test('server signup forwards only personal name metadata despite forged school c
  const {calls,identity}=interceptedIdentity();
  await identity.signup({email:'fresh@example.test',password:'synthetic-password',firstName:'Synthetic',lastName:'Personal',organisationType:'school',organisationId:'66000000-0000-4000-8000-000000000099',role:'Organisation Admin',redirectTo:'https://app.plannix.test/__stage3/auth/callback?state=synthetic',onVerifier:async()=>{}});
  assert.deepEqual(calls.find(c=>c.path.endsWith('/signup')).body.data,{first_name:'Synthetic',last_name:'Personal'});
+});
+
+test('expired or used PKCE flows retain only safe actionable classifications',async()=>{
+ for(const code of ['flow_state_expired','flow_state_not_found','otp_expired','bad_code_verifier']){
+  const {identity}=interceptedIdentity({failureStage:'pkce_exchange',errorCode:code});
+  await assert.rejects(identity.exchange({code:'synthetic-code',flowId:'a'.repeat(32),verifier:JSON.stringify('a'.repeat(43))}),e=>e.status===400&&e.safe===true&&e.kind===(code==='bad_code_verifier'?'callback_invalid':'callback_expired')&&!e.message.includes('private-provider-response'));
+ }
+ const {identity}=interceptedIdentity({failureStage:'pkce_exchange',errorCode:'unexpected_provider_failure'});
+ await assert.rejects(identity.exchange({code:'synthetic-code',flowId:'a'.repeat(32),verifier:JSON.stringify('a'.repeat(43))}),/Identity service unavailable/);
 });

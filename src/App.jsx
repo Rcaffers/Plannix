@@ -12,6 +12,7 @@ import AnalyticsTracker from './components/AnalyticsTracker';
 import Features from './pages/Features';
 import Contact from './pages/Contact';
 import ResetPassword from './pages/ResetPassword';
+import EmailConfirmation from './pages/EmailConfirmation';
 import Settings from './pages/Settings';
 import PersonalDraftSetup from './pages/PersonalDraftSetup';
 import Profile from './pages/Profile';
@@ -156,7 +157,7 @@ export default function App() {
     logoutFailedAccountRef.current = null;
     userIdRef.current = loggedInUser?.id || null;
     setUser(loggedInUser);
-    navigate('/timetable');
+    navigate(location.pathname==='/email-confirmation'?'/setup':'/timetable');
     return loggedInUser;
   };
 
@@ -419,6 +420,7 @@ export default function App() {
             <Route path="/features" element={<Features user={user} />} />
             <Route path="/contact" element={<Contact user={user} />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/email-confirmation" element={<EmailConfirmation user={user} loading={isAuthLoading} />} />
             <Route path="/terms" element={<TermsGate />} />
             <Route path="/privacy" element={<PrivacyGate />} />
             <Route
