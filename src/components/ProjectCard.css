@@ -1116,12 +1116,20 @@
 
 /* Shared content-sized tracks align each dated row across all visible days.
    In the mobile day view only that day's content contributes to each track. */
-.project-card--dated { min-height: 0; }
+.project-card--dated { min-height: 0; --dated-lesson-line-height: .85rem; }
+.project-card--dated.project-card--compact-day { --dated-lesson-line-height: .925rem; }
 .project-card--dated .schedule-card { grid-template-rows: auto; align-content: start; }
 .project-card--dated .schedule-grid { min-height: 0; grid-template-rows: repeat(var(--timetable-periods), max-content); align-content: start; }
 .project-card--dated :is(.time-col, .day-col) { grid-row: 1 / -1; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); min-height: 0; min-width: 0; }
 .project-card--dated .slot { display: flex; min-height: 0; min-width: 0; }
 .project-card--dated :is(.lesson-card, .schedule-block-muted, .schedule-block-holiday) { min-height: 0; min-width: 0; height: auto; align-self: stretch; }
+/* An empty teaching slot reserves the same space as a one-line class/room,
+   time and title card: two body lines (larger on mobile), one .768rem title line, two 2px
+   gaps, 12px card padding + 2px border, and 12px slot padding + 1px border.
+   This is a minimum only; shared subgrid tracks still grow with content. */
+.project-card--dated .slot--unassigned-teaching {
+  min-height: calc(2 * var(--dated-lesson-line-height) + .768rem + 31px);
+}
 .lesson-card--dated { justify-content: flex-start; }
 .lesson-card--dated .session-lesson-title { margin-top: 0; padding-top: 0; min-width: 0; overflow-wrap: anywhere; }
 .lesson-card--dated .session-lesson-notes { display: block; padding-top: 0; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; overflow-wrap: anywhere; }

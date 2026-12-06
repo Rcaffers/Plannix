@@ -18,7 +18,7 @@ import '../components/ProjectGrid.css';
 function Comparison(){
  const query=new URLSearchParams(location.search),name=query.get('case')||'normal';const week=useMemo(()=>sizingWeek(name),[name]);
  const projection=useMemo(()=>projectDatedWeek(week),[week]);
- const api=useMemo(()=>async(_scope,path,body)=>{if(body)throw Error('Writing is disabled in the local sizing comparison.');if(path.startsWith('/api/planner/workspace'))return {};if(path.startsWith('/api/planner/lessons/week'))return week;throw Error('No external services in the sizing comparison.');},[week]);
+ const api=useMemo(()=>async(_scope,path,body)=>{if(body)throw Error('Writing is disabled in the local sizing comparison.');if(path.startsWith('/api/planner/workspace'))throw Object.assign(Error('Read-only synthetic comparison.'),{status:403});if(path.startsWith('/api/planner/lessons/week'))return week;throw Error('No external services in the sizing comparison.');},[week]);
  const academic={selectedAcademicYearId:week.academicYearId,academicYear:{id:week.academicYearId,startDate:week.horizonStart,endDate:week.horizonEnd,holidays:[]},isLoading:false};
  const layout={...createDefaultLayoutDraft(),cycle:week.cadence===2?'two-week':'one-week',periodsPerDay:projection.periods.filter(p=>p.type==='teaching').length};
  const sessions={userId:null,scope:null,periods:projection.periods,recurring:[],recurringReady:true,dated:{weekStartDate:week.weekStartDate,sessions:projection.sessions,overrideExists:false},isLoading:false,isSaving:false,saved:false,error:'',unsaved:false,revision:1};

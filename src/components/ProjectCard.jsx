@@ -1330,7 +1330,7 @@ export default function ProjectCard({
                       const datedTimeDetails = datedLessonView && session ? <span className="session-time-range">{seg.rangeLabel}</span> : null;
 
                       return (
-                        <div key={seg.rowIndex} className={`slot${placementStyle}`} {...placementEvents}>
+                        <div key={seg.rowIndex} className={`slot${datedLessonView && frozenPeriod && !session ? ' slot--unassigned-teaching' : ''}${placementStyle}`} {...placementEvents}>
                           {session || (enableEditing && isEditingClasses) ? (
                             session && placementEnabled ? (
                               <PlacedLessonCard draggable={placementSafe && Boolean(placementSlot.periodId)}
