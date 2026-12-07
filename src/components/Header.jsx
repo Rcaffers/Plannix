@@ -95,6 +95,9 @@ export default function Header({
         { label: 'Contact', to: '/contact' },
       ]
     : headerNavLinks;
+  const desktopNavLinks = user
+    ? [navLinks[0], { label: 'Reports', to: '/reports' }, ...navLinks.slice(1)]
+    : navLinks;
 
   const closeMobileNav = () => setIsMobileNavOpen(false);
 
@@ -390,7 +393,7 @@ export default function Header({
             </Link>
 
             <nav className="main-nav main-nav--wide" aria-label="Primary navigation">
-              {navLinks.map((item) =>
+              {desktopNavLinks.map((item) =>
                 item.href ? (
                   <a key={item.label} className="nav-link" href={item.href}>
                     {item.label}
@@ -475,8 +478,6 @@ export default function Header({
                     >
                       Planner settings
                     </Link>
-                    <Link className="nav-user-dropdown-item" role="menuitem" to="/reports"
-                      onClick={() => setIsUserMenuOpen(false)}>Reports</Link>
                     <button
                       type="button"
                       className="nav-user-dropdown-item nav-user-dropdown-item-button"

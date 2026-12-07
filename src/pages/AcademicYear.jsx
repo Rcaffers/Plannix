@@ -412,9 +412,8 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
         <h1 className="settings-title">Academic year</h1>
         <SettingsSubnav />
         <p className="settings-lead">
-          Name your academic year, record when it starts, and add school holidays and closures. On the weekly timetable (when you move
-          by calendar week), days that fall in a holiday range are shown as closed so lessons are not displayed for those
-          dates.
+          Name your academic year, record when it starts, and add school holidays and closures.
+          {draftMode ? ' Saving holiday changes saves the timetable draft. Published lessons keep their existing calendar until you review and apply the changes.' : ' On the weekly timetable, days in a saved holiday range are shown as closed.'}
         </p>
 
         <div className="settings-year-picker">
@@ -472,6 +471,16 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
               Each holiday has a name and an inclusive date range. Overlapping ranges are allowed; the first matching entry
               in the list is used. Include INSET, training and other non-pupil days as well as holidays.
             </p>
+
+            {draftMode && <>
+              <p className="settings-hint" role="note">
+                Holiday changes saved here are not applied automatically. Review and apply them to update published lessons.
+                {' '}The review includes all changes in this draft. Earlier dates require a separate correction.
+              </p>
+              <div className="settings-actions">
+                <Link className="settings-reset settings-reset-link" to="/settings/planner/publish">Review timetable changes</Link>
+              </div>
+            </>}
 
             {reusableHolidays.length>0&&<div className="settings-actions" aria-label="Reuse saved holidays"><button type="button" className="settings-reset" disabled={isLoading||isSaving||draft.holidays.length+reusableHolidays.length>100} onClick={()=>setDraft(current=>({...current,holidays:[...current.holidays,...savedDraftHolidays.filter(h=>!current.holidays.some(old=>old.id===h.id||holidayDuplicateKey(old)===holidayDuplicateKey(h)))]}))}>Use saved holidays in draft</button><p className="settings-hint">Add saved holidays missing from this draft. Existing draft edits stay unchanged. This can restore a holiday you removed; review the list before saving.</p></div>}
             {holidayPanel('school')}
