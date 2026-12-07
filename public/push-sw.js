@@ -239,9 +239,15 @@ function notificationText(detail) {
   return parts.join('\n');
 }
 
+// The persisted job reference is unique per account/day and reused on retries.
+// Both display paths must use it so different days cannot replace each other.
+function summaryNotificationTag(notificationRef) {
+  return 'plannix-morning-summary-' + notificationRef;
+}
+
 async function showMorning(payload) {
   const generic = () => self.registration.showNotification(payload.title, {
-    body: payload.body, tag: 'plannix-morning-summary',
+    body: payload.body, tag: summaryNotificationTag(payload.notificationRef), renotify: false,
     data: { type: 'morning', notificationRef: payload.notificationRef },
   });
   let displayStarted = false;
@@ -298,7 +304,7 @@ async function showMorning(payload) {
         // generic display could duplicate an OS notification. Keep the push
         // event alive until the display promise settles or the browser ends it.
         await self.registration.showNotification(payload.title, {
-          body, tag: 'plannix-morning-summary',
+          body, tag: summaryNotificationTag(payload.notificationRef), renotify: false,
           data: { type: 'morning', notificationRef: payload.notificationRef },
         });
       });

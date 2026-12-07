@@ -506,7 +506,7 @@ function detailFixture({ fetchImpl, showImpl, locks, timerImpl = setTimeout,
     notificationRef:'cf000000-0000-4000-8000-000000000003',
     title:'Your Plannix day',body:'Open Plannix to view your morning summary.'};
   return {shown,payload,listeners,state:() => state,setState:value => { state=value; },
-    deliver() { let job; listeners.get('push')({data:{json:() => payload},waitUntil:value => {job=value;}}); return job; }};
+    deliver(value=payload) { let job; listeners.get('push')({data:{json:() => value},waitUntil:pending => {job=pending;}}); return job; }};
 }
 
 test('worker uses fresh session and authorization before one detailed display', async () => {
@@ -570,6 +570,8 @@ test('real summary, detail service and worker display ordinary lessons and PPA w
   const weekId = 'cf000000-0000-4000-8000-000000000014';
   const date = '2026-11-02';
   const snapshot = {
+    source:'legacy', sourceDecision:{contractVersion:3,state:'not_activated',active:false,
+      lessons:[],academicYearId:yearId,weekStartDate:date},
     date, year: { id:yearId, startDate:'2026-09-01', endDate:'2027-07-31', holidays:[] },
     dated: { weekStartDate:date, repeatingWeekId:weekId, sessions:[
       { day:0, periodId:'one', classId:'class-a', title:'Fractions' },
@@ -776,4 +778,124 @@ test('a rejected or unsettled display attempt never starts a generic second disp
   await until(() => !locks.state().held);
   assert.equal(settled,true);
   assert.equal(pending.shown.length,1);
+});
+
+
+// This models tag replacement only; it never claims visible OS display.
+function tagReplacementModel() {
+  const entries = new Map();
+  const newAlertRequests = [];
+  return { entries, newAlertRequests, show:async (title, options) => {
+    if (!entries.has(options.tag) || options.renotify === true)
+      newAlertRequests.push(options.tag);
+    entries.set(options.tag, {title, ...options});
+  }};
+}
+
+function deliverCold(workerInstance, payload) {
+  let work;
+  workerInstance.listeners.get('push')({data:{json:() => payload}, waitUntil:value => {work=value;}});
+  return work;
+}
+
+const nextSummaryReference = 'cf000000-0000-4000-8000-000000000004';
+
+test('separate daily job references keep generic notifications separate without dates in their tags', async () => {
+  const centre = tagReplacementModel();
+  const w = worker({registration:{showNotification:centre.show}});
+  const first = summaryPayload({date:'2026-12-07',lessons:[{period:'P1'}],events:[]},
+    'cf000000-0000-4000-8000-000000000003');
+  const second = summaryPayload({date:'2026-12-08',lessons:[{period:'P1'}],events:[]},nextSummaryReference);
+  await deliverCold(w,first);
+  await deliverCold(w,second);
+  assert.equal(centre.entries.size,2);
+  assert.equal(centre.newAlertRequests.length,2);
+  for (const payload of [first,second]) {
+    const shown = centre.entries.get('plannix-morning-summary-'+payload.notificationRef);
+    assert.equal(shown.body,payload.body);
+    assert.equal(shown.renotify,false);
+    assert.equal(shown.data.notificationRef,payload.notificationRef);
+    assert.doesNotMatch(shown.tag,/2026-12/);
+  }
+});
+
+test('generic duplicate delivery and worker restart reuse the daily tag without renotifying', async () => {
+  const centre = tagReplacementModel();
+  const payload = summaryPayload({date:'2026-12-07',lessons:[{period:'P1'}],events:[]},nextSummaryReference);
+  const firstWorker = worker({registration:{showNotification:centre.show}});
+  await deliverCold(firstWorker,payload);
+  await Promise.all([deliverCold(firstWorker,payload),deliverCold(firstWorker,payload)]);
+  const restartedWorker = worker({registration:{showNotification:centre.show}});
+  await deliverCold(restartedWorker,payload);
+  assert.equal(centre.entries.size,1);
+  assert.equal(centre.newAlertRequests.length,1);
+  assert.equal([...centre.entries.values()][0].renotify,false);
+});
+
+test('detailed days remain separate and a late retry cannot replace the newer summary', async () => {
+  const centre = tagReplacementModel();
+  const h = detailFixture({showImpl:centre.show});
+  const later = {...h.payload,notificationRef:nextSummaryReference};
+  await h.deliver();
+  await h.deliver(later);
+  const laterEntry = centre.entries.get('plannix-morning-summary-'+nextSummaryReference);
+  await h.deliver();
+  assert.equal(centre.entries.size,2);
+  assert.equal(centre.newAlertRequests.length,2);
+  assert.equal(centre.entries.get('plannix-morning-summary-'+nextSummaryReference),laterEntry);
+  assert.ok(h.shown.every(([,options]) => options.renotify === false));
+  assert.ok(h.shown.every(([,options]) => options.body.startsWith('P1: Synthetic class')));
+});
+
+test('generic fallback and detailed display share one stable tag for the original summary', async () => {
+  const centre = tagReplacementModel();
+  const h = detailFixture({showImpl:centre.show});
+  const validState = h.state();
+  await h.deliver();
+  h.setState({epoch:2,selector:null});
+  await h.deliver();
+  assert.equal(h.shown[1][1].body,h.payload.body);
+  h.setState({...validState,epoch:3});
+  await h.deliver();
+  assert.equal(centre.entries.size,1);
+  assert.equal(centre.newAlertRequests.length,1);
+  assert.equal(new Set(h.shown.map(([,options]) => options.tag)).size,1);
+  assert.equal(h.shown[0][1].tag,'plannix-morning-summary-'+h.payload.notificationRef);
+  assert.ok(h.shown.every(([,options]) => options.renotify === false));
+});
+
+test('policy, session, network, malformed detail and timeout fallback retain the same daily tag once', async () => {
+  const fixtures = [
+    detailFixture({fetchImpl:async () => Response.json({enabled:false})}),
+    detailFixture({fetchImpl:async () => {throw Error('offline');}}),
+    detailFixture({fetchImpl:async input => new URL(input).pathname.endsWith('/status')
+      ? Response.json({authenticated:true,sessionName:'__Host-plannix-s-3'})
+      : Response.json({enabled:true})}),
+    detailFixture({fetchImpl:async input => {
+      const path = new URL(input).pathname;
+      if (path.endsWith('detail-display-config')) return Response.json({enabled:true});
+      if (path.endsWith('/status')) return Response.json({authenticated:true,sessionName:'__Host-plannix-s-2'});
+      return Response.json({lessons:'malformed',events:[]});
+    }}),
+    detailFixture({fetchImpl:async () => new Promise(() => {}),timerImpl:callback => setTimeout(callback,10)}),
+  ];
+  for (const h of fixtures) {
+    await h.deliver();
+    assert.equal(h.shown.length,1);
+    assert.equal(h.shown[0][1].body,h.payload.body);
+    assert.equal(h.shown[0][1].tag,'plannix-morning-summary-'+h.payload.notificationRef);
+    assert.equal(h.shown[0][1].renotify,false);
+  }
+});
+
+test('a tag is not durable deduplication after dismissal; server receipts remain necessary', async () => {
+  const centre = tagReplacementModel();
+  const w = worker({registration:{showNotification:centre.show}});
+  const payload = summaryPayload({date:'2026-12-07',lessons:[{period:'P1'}],events:[]},nextSummaryReference);
+  await deliverCold(w,payload);
+  centre.entries.clear(); // Model the operator dismissing the local entry.
+  await deliverCold(w,payload);
+  assert.equal(centre.entries.size,1);
+  assert.equal(centre.newAlertRequests.length,2);
+  assert.equal([...centre.entries.values()][0].renotify,false);
 });
