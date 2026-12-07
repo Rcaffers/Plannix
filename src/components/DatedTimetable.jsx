@@ -1,4 +1,4 @@
-import DatedLessonActions,{DatedPlanningArrows} from './DatedLessonActions';
+import {DatedPlanningArrows} from './DatedLessonActions';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import ProjectGrid from './ProjectGrid';
 import LoadingSpinner from './LoadingSpinner';
@@ -121,7 +121,7 @@ function LessonDetails({week,lesson,editor,editable,reload,onClose,onConfirmed,r
  const edit=value=>editor.edit(lesson,{...draft,...value});
  const resource=(id,patch)=>edit({resources:draft.resources.map(r=>r.id===id?{...r,...patch}:r)});
  const save=async e=>{e.preventDefault();if(await editor.save(week,lesson))onConfirmed(lesson.id);};
- const pushFeedback=!lesson.cancelled&&lesson.date>=week.today&&((s.operation?.action==='push'&&s.operation.occurrenceId===lesson.id)||(s.pending?.kind==='push'&&s.pending.occurrenceId===lesson.id));
+ const planningFeedback=!lesson.cancelled&&lesson.date>=week.today&&((['push','pull'].includes(s.operation?.action)&&s.operation.occurrenceId===lesson.id)||(['push','pull'].includes(s.pending?.kind)&&s.pending.occurrenceId===lesson.id));
  return <div className="lesson-modal-backdrop"><div ref={ref} className="lesson-modal" role="dialog" aria-modal="true" aria-labelledby="dated-lesson-title">
  <button type="button" className="lesson-modal-close" aria-label="Close" onClick={onClose}>×</button><p className="lesson-modal-kicker">Lesson details</p><h2 id="dated-lesson-title">{editable?'Edit lesson':'Lesson details'}</h2>
  <p className="lesson-modal-context"><span className="lesson-modal-class">{lesson.className}</span><span className="lesson-modal-meta">{new Date(lesson.date+'T12:00:00Z').toLocaleDateString('en-GB',{timeZone:'Europe/London',weekday:'long',day:'numeric',month:'long',year:'numeric'})} · {lesson.periodLabel} · {lesson.startTime.slice(0,5)} – {lesson.endTime.slice(0,5)}</span><span className="lesson-modal-teacher">{lesson.roomName||'No room'}{lesson.cancelled?' · Cancelled':''}</span></p>
@@ -131,12 +131,12 @@ function LessonDetails({week,lesson,editor,editable,reload,onClose,onConfirmed,r
  {editable&&<DatedPlanningArrows {...{week,lesson,editor,onConfirmed}} state={s}/>}
  <h3>Resource links</h3>{draft.resources.map((r,i)=><fieldset key={r.id} disabled={locked}><legend>Resource link {i+1}</legend><label htmlFor={'link-label-'+r.id}>Label</label><input id={'link-label-'+r.id} maxLength={200} value={r.label} onChange={e=>resource(r.id,{label:e.target.value})}/><label htmlFor={'link-url-'+r.id}>URL</label><input id={'link-url-'+r.id} type="url" maxLength={4096} value={r.url} onChange={e=>resource(r.id,{url:e.target.value})}/><a href={/^https?:\/\/[^\s]+$/i.test(r.url)?r.url:undefined} target="_blank" rel="noopener noreferrer">Open resource link {i+1}</a>{editable&&<button type="button" className="lesson-modal-secondary" onClick={()=>edit({resources:draft.resources.filter(x=>x.id!==r.id)})}>Remove resource link {i+1}</button>}</fieldset>)}
  {editable&&<button type="button" className="lesson-modal-secondary" disabled={locked||draft.resources.length>=50} onClick={()=>edit({resources:[...draft.resources,{id:crypto.randomUUID(),url:'',label:'',order:Math.max(-1,...draft.resources.map(r=>r.order??-1))+1}]})}>Add resource link</button>}
- {s.error&&!pushFeedback&&<p role="alert">{s.error}</p>}{!pushFeedback&&<p role="status">{s.busy?(s.progress||'Saving lesson…'):s.message}</p>}
+ {s.error&&!planningFeedback&&<p role="alert">{s.error}</p>}{!planningFeedback&&<p role="status">{s.busy?(s.progress||'Saving lesson…'):s.message}</p>}
  {s.storageError&&<div><p role="alert">Keep this page open while restoring local browser storage. Your current edits remain visible.</p><button type="button" onClick={()=>editor.restoreStorage()}>Retry local recovery</button></div>}
- {s.pending?<button type="button" className="lesson-modal-save" disabled={s.busy} onClick={async()=>{const id=editor.getSnapshot().pending?.occurrenceId;if(await editor.status())onConfirmed(id);}}>Check saving status</button>:editable&&<button type="submit" className="lesson-modal-save" disabled={locked||s.storageError}>Save lesson</button>}
+ {s.pending?(!planningFeedback&&<button type="button" className="lesson-modal-save" disabled={s.busy} onClick={async()=>{const id=editor.getSnapshot().pending?.occurrenceId;if(await editor.status())onConfirmed(id);}}>Check saving status</button>):editable&&<button type="submit" className="lesson-modal-save" disabled={locked||s.storageError}>Save lesson</button>}
  {!s.pending&&editable&&s.error&&!s.storageError&&<button type="button" className="lesson-modal-secondary" onClick={()=>{setReview(true);reload();}}>Review current saved lesson</button>}
  {review&&<section><h3>Current saved lesson</h3><p>{lesson.title}</p><p>{lesson.notes}</p><ul>{lesson.resources.map(r=><li key={r.id}>{r.label}: {r.url}</li>)}</ul><button type="button" onClick={()=>{editor.reviewCurrent(lesson);setReview(false);}}>Keep my edits after reviewing</button></section>}
- {editable&&<DatedLessonActions {...{week,lesson,editor,onConfirmed}} state={s}/>}
+
  <button type="button" className="lesson-modal-secondary" onClick={onClose}>Close</button>
  </form></div></div>;
 }

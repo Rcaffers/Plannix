@@ -8,7 +8,7 @@ const state=JSON.parse(await readFile(statePath,'utf8'));
 if(!state.syntheticOnly||!/^lesson_ui_[a-f0-9]{10}$/.test(state.database))throw Error('A separate synthetic lesson UI clone is required.');
 const inspect=spawnSync('docker',['inspect',state.container],{encoding:'utf8'});
 if(inspect.status||JSON.parse(inspect.stdout)[0].Id!==state.containerId)throw Error('Synthetic clone container identity changed.');
-const server=await createPlannerPreviewServer(state.container,{dated:true,database:state.database});
+const server=await createPlannerPreviewServer(state.container,{dated:true,planningSequence:true,database:state.database});
 const result={...state,pid:process.pid,url:server.url+'/timetable',controls:server.url+'/timetable?localTest=1',scenes:server.scenes,notificationsEnabled:false,releaseReady:false};
 await writeFile(statePath.replace(/\.json$/, '-serving.json'),JSON.stringify(result,null,2)+'\n');
 console.log('LOCAL_SYNTHETIC_PREVIEW='+result.url);

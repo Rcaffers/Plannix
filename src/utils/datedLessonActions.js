@@ -23,17 +23,19 @@ export function datedActionCommand(week,lesson,action,params={}){
  return command;
 }
 
-// A direct push still seals and validates the existing server preview before
-// committing. Keep the same request/status recovery and reject concurrent clicks.
-const pushingEditors=new WeakSet();
-export async function pushSavedLesson(editor,week,lesson){
+// Direct planning actions still seal and validate the existing server preview.
+// The click authorizes pull's replacement/clear-tail semantics; no write replay.
+const transferringEditors=new WeakSet();
+async function transferSavedLesson(editor,week,lesson,action){
  const state=editor.getSnapshot();
- if(pushingEditors.has(editor)||state.busy||state.pending||state.storageError)return false;
- pushingEditors.add(editor);
+ if(transferringEditors.has(editor)||state.busy||state.pending||state.storageError)return false;
+ transferringEditors.add(editor);
  try{
-  if(!await editor.previewOperation(week,lesson,'push'))return false;
+  if(!await editor.previewOperation(week,lesson,action))return false;
   const op=editor.getSnapshot().operation;
-  if(op?.action!=='push'||op.occurrenceId!==lesson.id||!op.preview)return false;
-  return await editor.applyOperation();
- }finally{pushingEditors.delete(editor);}
+  if(op?.action!==action||op.occurrenceId!==lesson.id||!op.preview)return false;
+  return await editor.applyOperation(action==='pull');
+ }finally{transferringEditors.delete(editor);}
 }
+export const pushSavedLesson=(editor,week,lesson)=>transferSavedLesson(editor,week,lesson,'push');
+export const pullSavedLesson=(editor,week,lesson)=>transferSavedLesson(editor,week,lesson,'pull');
