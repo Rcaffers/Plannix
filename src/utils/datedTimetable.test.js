@@ -44,3 +44,8 @@ test('confirmed-save recovery write failure keeps edits and the original receipt
  h.storage.setItem=write;assert.equal(m.restoreStorage(),true);assert.equal(await m.status(),true);
  assert.equal(h.calls.filter(c=>c.path.endsWith('/commit')).length,1);assert.ok(h.calls.find(c=>c.path.includes('/requests/')).path.includes('/'+request+'?'));assert.deepEqual(m.getSnapshot().drafts,{});
 });
+
+import {showCancelledLesson} from './datedTimetable.js';
+const completedClosure={id:'closed',cancelled:true,closurePlanningTransferred:true,closureTransferRequestId:'41000000-0000-4000-8000-000000000001',closureTransferContentRevision:4,contentRevision:4};
+test('only revision-bound closure transfers disappear from cancelled list',()=>{assert.equal(showCancelledLesson(completedClosure),false);for(const l of [{...completedClosure,closurePlanningTransferred:false},{...completedClosure,closureTransferRequestId:null},{...completedClosure,contentRevision:5},{...completedClosure,closureTransferContentRevision:null},{id:'manual',cancelled:true}])assert.equal(showCancelledLesson(l),true);assert.equal(showCancelledLesson({id:'teaching',cancelled:false}),false);});
+test('uncertain closure, storage failure, unsaved edits and lesson recovery keep sources accessible',()=>{for(const options of [{calendarPending:{requestId:completedClosure.closureTransferRequestId}},{storageError:true},{drafts:{closed:{notes:'Unsaved'}}},{lessonPending:{occurrenceId:'closed'}}])assert.equal(showCancelledLesson(completedClosure,options),true);assert.equal(showCancelledLesson(completedClosure,{calendarPending:{requestId:'other'}}),false);});

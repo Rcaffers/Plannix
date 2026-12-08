@@ -1,3 +1,4 @@
+import {createSavedCalendar} from '../utils/savedCalendar';
 import {DatedPlanningArrows} from './DatedLessonActions';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import ProjectGrid from './ProjectGrid';
@@ -11,7 +12,7 @@ import {ClassContextValue} from '../context/ClassContext';
 import {TimetableSessionContextValue} from '../context/TimetableSessionContext';
 import {AcademicYearContextValue,useAcademicYear} from '../context/AcademicYearContext';
 import {plannerApi} from '../utils/plannerApi';
-import {mondayOf,ukToday,validateLessonWeek,projectDatedWeek,automaticPublishedTimeline} from '../utils/datedTimetable';
+import {mondayOf,ukToday,validateLessonWeek,projectDatedWeek,automaticPublishedTimeline,showCancelledLesson} from '../utils/datedTimetable';
 import {getDatedLessonEditor} from '../utils/datedLessonEditor';
 // A stable accessor lets recovery resume if browser storage becomes available
 // without changing the scope's in-memory model or losing its pending request.
@@ -67,13 +68,17 @@ function DatedTimetableScope({userId,organisationId,academicYearId,api,previewTi
  const loadError=error?<section className="settings-page container"><p role="alert">{error}</p><p>Your lesson edits are kept in local recovery. Reload the timetable before continuing.</p><button className="settings-save" onClick={reload}>Reload timetable</button></section>:null;
  if(!week)return loadError||<div className="container"><LoadingSpinner active label="Loading timetable…"/></div>;
  if(['not_activated','scheduled'].includes(week.state))return <>{loadError}<ProjectGrid projectCardProps={{enableEditing:false,showAssignedRooms:true,weekMode:'date',weekendEventsUserId:userId,onDisplayedWeekChange:changeWeek,weekLoading:!error&&loading}}/></>;
- return <>{loadError}{plannedStart&&<p className="container published-planning-notice">Planner goes live on {plannedStart}. You can plan published lessons now.</p>}{editingError&&<div className="container"><p role="alert">{editingError}</p><button className="settings-save" onClick={reload}>Reload editing access</button></div>}<DatedGrid {...{week,editor,changeWeek,reload}} editable={!error&&editable} loading={!error&&(loading||week.weekStartDate!==weekStart)} requestedWeek={weekStart} weekendEventsUserId={previewTimeline?null:userId}/></>;
+ return <>{loadError}{plannedStart&&<p className="container published-planning-notice">Planner goes live on {plannedStart}. You can plan published lessons now.</p>}{editingError&&<div className="container"><p role="alert">{editingError}</p><button className="settings-save" onClick={reload}>Reload editing access</button></div>}<DatedGrid {...{week,editor,scope,api,changeWeek,reload}} editable={!error&&editable} loading={!error&&(loading||week.weekStartDate!==weekStart)} requestedWeek={weekStart} weekendEventsUserId={previewTimeline?null:userId}/></>;
 
 }
-function DatedGrid({week,editor,loading,requestedWeek,editable,changeWeek,reload,weekendEventsUserId}) {
+function DatedGrid({week,editor,scope,api,loading,requestedWeek,editable,changeWeek,reload,weekendEventsUserId}) {
  const projection=useMemo(()=>projectDatedWeek(week),[week]);const [opened,setOpened]=useState(null);
  const root=useRef(null),opening=useRef(0),openedRef=useRef(null),focusAfterRefresh=useRef(null);
  const s=useSyncExternalStore(editor.subscribe,editor.getSnapshot);
+ const calendar=useMemo(()=>createSavedCalendar({scope,api,storage:localStorageForLessons(),onApplied:async()=>reload()}),[scope,api,reload]);
+ const calendarState=useSyncExternalStore(calendar.subscribe,calendar.getSnapshot);
+ useEffect(()=>{const sync=()=>calendar.syncRecovery();window.addEventListener('plannix-calendar-recovery-change',sync);window.addEventListener('storage',sync);return()=>{window.removeEventListener('plannix-calendar-recovery-change',sync);window.removeEventListener('storage',sync);};},[calendar]);
+ const cancelled=week.lessons.filter(l=>showCancelledLesson(l,{calendarPending:calendarState.pending,storageError:calendarState.storageError,drafts:s.drafts,lessonPending:s.pending}));
  const saveSuccess=s.message==='Saved'||s.message==='No changes to save.';
  const lessonButton=id=>[...(root.current?.querySelectorAll('button[data-occurrence-id]')||[])].find(button=>button.dataset.occurrenceId===id);
  const close=()=>{openedRef.current=null;setOpened(null);};
@@ -105,18 +110,21 @@ function DatedGrid({week,editor,loading,requestedWeek,editable,changeWeek,reload
  <AcademicYearContextValue value={{selectedAcademicYearId:week.academicYearId,academicYear:{id:week.academicYearId,startDate:week.horizonStart,endDate:week.horizonEnd,holidays:[]},isLoading:false}}><TimetableLayoutContextValue value={{layout,dayLabels:['Mon','Tue','Wed','Thu','Fri'],rowSegments:projection.rowSegments,isLoading:false,isSaving:false,error:''}}><ClassContextValue value={{authoritativeEntries:projection.entries,roomScope:null,isLoading:false,error:''}}><TimetableSessionContextValue value={context}>
  <div className="projects-grid"><ProjectCard project={timetableProject} enableEditing={false} showAssignedRooms weekendEventsUserId={weekendEventsUserId} weekMode="date" previewDays={week.days} datedLessonView={{loading,requestedWeek,initialWeek:week.weekStartDate,today:week.today,weekLabel:week.cadence===2?(week.weekCode===0?'Week A':'Week B'):null,onWeekChange:changeWeek,onOpen:open}}/></div>
  </TimetableSessionContextValue></ClassContextValue></TimetableLayoutContextValue></AcademicYearContextValue>
- {week.lessons.some(l=>l.cancelled)&&<section className="container"><h2>Cancelled lessons</h2>{week.lessons.filter(l=>l.cancelled).map(l=><p key={l.id}><button data-occurrence-id={l.id} className="settings-save" onClick={()=>open(l.id)}>{l.className} · {l.date} · {l.periodLabel} — Cancelled</button></p>)}</section>}
+ {(calendarState.pending||calendarState.storageError)&&<section className="container" aria-label="Holiday transfer recovery"><p role="status">Holiday planning transfer needs confirmation. Original planning remains available below.</p>{calendarState.pending&&<button className="settings-save" disabled={!!calendarState.busy||calendarState.storageError} onClick={()=>calendar.status()}>Check holiday saving status</button>}{calendarState.storageError&&<button onClick={()=>calendar.retryStorage()}>Retry holiday recovery</button>}{calendarState.error&&<p role="alert">{calendarState.error}</p>}</section>}
+ {cancelled.length>0&&<section className="container"><h2>Cancelled lessons</h2>{cancelled.map(l=><p key={l.id}><button data-occurrence-id={l.id} className="settings-save" onClick={()=>open(l.id)}>{l.className} · {l.date} · {l.periodLabel} — Cancelled</button></p>)}</section>}
  {!opened&&s.busy&&<p className="container" role="status">{s.progress||'Saving lesson…'}</p>}
  <p className="visually-hidden dated-save-announcement" role="status" aria-live="polite" aria-atomic="true">{!opened&&saveSuccess?s.message:''}</p>
  {!opened&&s.message&&!saveSuccess&&<p className="container" role="status">{s.message}</p>}
  {Object.keys(s.drafts).length>0&&<p className="container" role="status">Unsaved lesson edits are kept in this browser tab. Reopen the lesson to continue.</p>}
  {s.pending&&!opened&&<div className="container"><p role="alert">We couldn’t confirm whether your lesson was saved.</p><button className="settings-save" disabled={s.busy} onClick={async()=>{const id=editor.getSnapshot().pending?.occurrenceId;if(await editor.status())confirmed(id,null);}}>Check saving status</button>{s.error&&<p role="alert">{s.error}</p>}</div>}
- {lesson&&<LessonDetails key={opened.ticket} {...{week,lesson,editor,editable,reload}} returnFocus={opened.button} onConfirmed={id=>confirmed(id,opened.ticket)} onClose={close}/>}
+ {lesson&&<LessonDetails key={opened.ticket} {...{week,lesson,editor,editable:editable&&!calendarState.pending,scope,api,reload}} returnFocus={opened.button} onConfirmed={id=>confirmed(id,opened.ticket)} onClose={close}/>}
  </section>;
 }
-function LessonDetails({week,lesson,editor,editable,reload,onClose,onConfirmed,returnFocus}) {
+function LessonDetails({week,lesson,editor,editable,scope,api,reload,onClose,onConfirmed,returnFocus}) {
  const s=useSyncExternalStore(editor.subscribe,editor.getSnapshot);const draft=editor.draft(lesson);const ref=useRef(null);const [review,setReview]=useState(false);
  const locked=!editable||s.busy||!!s.pending;
+ const [history,setHistory]=useState(null),[historyError,setHistoryError]=useState('');
+ useEffect(()=>{let active=true;if(lesson.cancelled&&lesson.closureTransferRequestId)void api(scope,'/api/academic-year/calendar/history?'+new URLSearchParams({academicYearId:week.academicYearId,occurrenceId:lesson.id,requestId:lesson.closureTransferRequestId})).then(r=>{if(r.academicYearId!==week.academicYearId||r.occurrenceId!==lesson.id||r.requestId!==lesson.closureTransferRequestId||!r.original||!Array.isArray(r.original.resources))throw Error('Incomplete retained planning');if(active)setHistory(r.original);}).catch(()=>{if(active)setHistoryError('Retained original planning could not be loaded. It is still kept for recovery.');});return()=>{active=false;};},[scope,api,lesson.id,lesson.closureTransferRequestId]);
  useEffect(()=>{const previous=returnFocus||document.activeElement;const dialog=ref.current;dialog.querySelector('input,button')?.focus();const keys=e=>{if(e.key==='Escape'){e.preventDefault();onClose();}if(e.key==='Tab'){const all=[...dialog.querySelectorAll('button,input,textarea,select,summary,a[href]')].filter(e=>!e.matches(':disabled')&&e.getClientRects().length);const first=all[0],last=all.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};dialog.addEventListener('keydown',keys);return()=>{dialog.removeEventListener('keydown',keys);if(previous?.isConnected)previous.focus();};},[]);
  const edit=value=>editor.edit(lesson,{...draft,...value});
  const resource=(id,patch)=>edit({resources:draft.resources.map(r=>r.id===id?{...r,...patch}:r)});
@@ -125,6 +133,7 @@ function LessonDetails({week,lesson,editor,editable,reload,onClose,onConfirmed,r
  return <div className="lesson-modal-backdrop"><div ref={ref} className="lesson-modal" role="dialog" aria-modal="true" aria-labelledby="dated-lesson-title">
  <button type="button" className="lesson-modal-close" aria-label="Close" onClick={onClose}>×</button><p className="lesson-modal-kicker">Lesson details</p><h2 id="dated-lesson-title">{editable?'Edit lesson':'Lesson details'}</h2>
  <p className="lesson-modal-context"><span className="lesson-modal-class">{lesson.className}</span><span className="lesson-modal-meta">{new Date(lesson.date+'T12:00:00Z').toLocaleDateString('en-GB',{timeZone:'Europe/London',weekday:'long',day:'numeric',month:'long',year:'numeric'})} · {lesson.periodLabel} · {lesson.startTime.slice(0,5)} – {lesson.endTime.slice(0,5)}</span><span className="lesson-modal-teacher">{lesson.roomName||'No room'}{lesson.cancelled?' · Cancelled':''}</span></p>
+ {history&&<section aria-label="Retained closure planning"><h3>Original planning retained for recovery</h3><p>{history.title}</p><p>{history.notes}</p><ul>{history.resources.map(r=><li key={r.id}><a href={/^https?:\/\/[^\s]+$/i.test(r.url)?r.url:undefined} target="_blank" rel="noopener noreferrer">{r.label||r.url}</a></li>)}</ul><p>This is the original history. Active planning has moved to later lessons.</p></section>}{historyError&&<p role="alert">{historyError}</p>}
  <form className="lesson-modal-form" onSubmit={save}>
  <label htmlFor="dated-lesson-name">Lesson title</label><input id="dated-lesson-name" maxLength={200} value={draft.title} disabled={locked} onChange={e=>edit({title:e.target.value})}/>
  <label htmlFor="dated-lesson-notes">Notes</label><textarea id="dated-lesson-notes" rows={6} maxLength={5000} value={draft.notes} disabled={locked} onChange={e=>edit({notes:e.target.value})}/>

@@ -14,7 +14,7 @@ import {
 import AcademicYearDates from '../components/AcademicYearDates';
 import './Settings.css';
 
-export default function AcademicYear({ userId, draftMode = false, onDraftChange, draftValue, savedDraftHolidays = [], onDatesSaved, dateEditBlocked = false, dateEditBusy = false }) {
+export default function AcademicYear({ userId, draftMode = false, onDraftChange, draftValue, savedDraftHolidays = [], onDatesSaved, dateEditBlocked = false, dateEditBusy = false, calendarFeedback }) {
   const newHolidayId = draftMode ? () => crypto.randomUUID() : legacyHolidayId;
   const {
     teachingDay,creationBlocked,refreshTeachingDay,academicYears, selectedAcademicYearId, academicYear, isLoading, isSaving, error, requestReference,
@@ -413,7 +413,7 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
         <SettingsSubnav />
         <p className="settings-lead">
           Name your academic year, record when it starts, and add school holidays and closures.
-          {draftMode ? ' Saving holiday changes saves the timetable draft. Published lessons keep their existing calendar until you review and apply the changes.' : ' On the weekly timetable, days in a saved holiday range are shown as closed.'}
+          {draftMode ? ' Saving added holidays also applies them to your published calendar. Affected lessons are cancelled and their planning moves forward to available lessons of the same class.' : ' On the weekly timetable, days in a saved holiday range are shown as closed.'}
         </p>
 
         <div className="settings-year-picker">
@@ -472,15 +472,7 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
               in the list is used. Include INSET, training and other non-pupil days as well as holidays.
             </p>
 
-            {draftMode && <>
-              <p className="settings-hint" role="note">
-                Holiday changes saved here are not applied automatically. Review and apply them to update published lessons.
-                {' '}The review includes all changes in this draft. Earlier dates require a separate correction.
-              </p>
-              <div className="settings-actions">
-                <Link className="settings-reset settings-reset-link" to="/settings/planner/publish">Review timetable changes</Link>
-              </div>
-            </>}
+            {draftMode && <p className="settings-hint" role="note">Save academic year applies added holidays and INSET days automatically. The holiday name replaces teaching lessons on those dates. Titles, notes and links move forward together, shifting existing planning within eight weeks. A blocked transfer leaves the published timetable unchanged. Completed closure transfers disappear from Cancelled lessons; original history is retained. Earlier dates require a separate historical correction. Removing a holiday from the draft does not reopen a published closure.</p>}
 
             {reusableHolidays.length>0&&<div className="settings-actions" aria-label="Reuse saved holidays"><button type="button" className="settings-reset" disabled={isLoading||isSaving||draft.holidays.length+reusableHolidays.length>100} onClick={()=>setDraft(current=>({...current,holidays:[...current.holidays,...savedDraftHolidays.filter(h=>!current.holidays.some(old=>old.id===h.id||holidayDuplicateKey(old)===holidayDuplicateKey(h)))]}))}>Use saved holidays in draft</button><p className="settings-hint">Add saved holidays missing from this draft. Existing draft edits stay unchanged. This can restore a holiday you removed; review the list before saving.</p></div>}
             {holidayPanel('school')}
@@ -550,6 +542,7 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
             </button>
           </div>
           {formError ? <p className="settings-hint settings-hint--error" role="alert">{formError}</p> : null}
+          {calendarFeedback}
           {savedFlash ? <p className={draftMode?"settings-saved":"settings-saved visually-hidden"} role="status">Academic year saved.</p> : null}
         </form>
       </div>

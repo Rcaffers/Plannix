@@ -1,3 +1,4 @@
+import { registerSavedCalendarRoutes } from './saved-calendar-routes.js';
 import {TEACHING_DAY_REQUIRED} from './timetable-layout-routes.js';
 import { holidayDuplicateKey } from '../../shared/holidayKey.js';
 import { requireSupabaseAuth } from '../middleware/requireSupabaseAuth.js';
@@ -147,6 +148,7 @@ export function registerAcademicYearRoutes({
   requireAuth = requireSupabaseAuth,
   createRequestClient = (auth) => createRequestSupabaseClient(auth),
 } = {}) {
+  registerSavedCalendarRoutes({app,requireAuth,createRequestClient});
   const datesRpc = (method, path, name, keys) => app[method](path, requireAuth, async (req,res,next)=>{
     res.set('Cache-Control','no-store');
     try {

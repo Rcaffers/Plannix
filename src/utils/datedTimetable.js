@@ -61,3 +61,11 @@ export function automaticPublishedTimeline(workspace,scope,week) {
  if(selected)return selected;
  throw Error('More than one published timetable is available. Review the selected timetable before continuing.');
 }
+
+// Hide only a revision-bound, confirmed closure transfer. Manual cancellations,
+// stale markers, pending operations and local edits stay reachable.
+export function showCancelledLesson(lesson,{calendarPending=null,storageError=false,drafts={},lessonPending=null}={}){
+ if(!lesson.cancelled)return false;
+ const done=lesson.closurePlanningTransferred===true&&typeof lesson.closureTransferRequestId==='string'&&/^[0-9a-f-]{36}$/i.test(lesson.closureTransferRequestId)&&Number.isSafeInteger(lesson.closureTransferContentRevision)&&lesson.closureTransferContentRevision===lesson.contentRevision;
+ return !done||storageError||calendarPending?.requestId===lesson.closureTransferRequestId||Object.hasOwn(drafts,lesson.id)||lessonPending?.occurrenceId===lesson.id;
+}
