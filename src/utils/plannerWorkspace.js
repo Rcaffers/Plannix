@@ -31,7 +31,7 @@ export function createPlannerWorkspace({ scope, api, storage, uuid = () => crypt
   const emit = patch => {
     if (disposed) return;
     state = { ...state, ...patch };
-    try { storage?.setItem(key, JSON.stringify(Object.fromEntries(['timelineId','draftId','revision','document','savedDocument','choices','pending','backup','vault','goLiveDate'].map(k => [k, state[k]])))); state.storageError=false; } catch { state.storageError = true; }
+    try { storage?.setItem(key, JSON.stringify(Object.fromEntries(['timelineId','draftId','revision','document','savedDocument','choices','pending','backup','vault','goLiveDate','recoveredDraftRequests'].map(k => [k, state[k]])))); state.storageError=false; } catch { state.storageError = true; }
     for (const l of listeners) l();
   };
   const call = (path, body) => api(scope, '/api/planner' + path, body);
@@ -112,6 +112,33 @@ export function createPlannerWorkspace({ scope, api, storage, uuid = () => crypt
       finally { emit({ busy: '' }); }
       if (!state.pending) await load(true);
     },
+    async recoverDraftSave() {
+      if (state.busy || state.storageError || state.pending?.action !== 'draft_save') return;
+      const pending = clone(state.pending);
+      if(!Number.isSafeInteger(pending.body.expectedRevision)||pending.body.expectedRevision<0||pending.body.academicYearId!==scope.academicYearId||pending.body.timelineId!==state.timelineId||pending.body.draftId!==state.draftId){emit({error:'The original save scope or revision cannot be verified. Your request and edits are kept.'});return;}
+      const localDocument = clone(state.document);const savedDocument = clone(state.savedDocument);
+      emit({busy:'status',error:''});
+      try {
+        const path='/requests/'+pending.body.requestId+'?academicYearId='+scope.academicYearId;
+        const first=await call(path);
+        if(first.state==='committed'){await finish(first.result,pending);emit({busy:''});await load(true);return;}
+        if(first.state!=='not_confirmed'||first.requestId!==pending.body.requestId)throw Error('The original request is still unconfirmed. Check save status again; do not submit another save.');
+        const workspace=await call('/workspace?academicYearId='+scope.academicYearId);
+        if(workspace.academicYearId!==scope.academicYearId||workspace.organisationId!==scope.organisationId)throw Error('The account or academic year changed.');
+        const timeline=workspace.timelines.find(t=>t.id===state.timelineId);const latest=timeline?.drafts.find(d=>d.draftId===pending.body.draftId);
+        if(!latest||!Number.isSafeInteger(latest.revision)||latest.revision<=pending.body.expectedRevision)throw Error('The original save is still unconfirmed. Check save status again; your edits are kept.');
+        // A newer committed revision makes this expected-revision write unable
+        // to commit later. Recheck its receipt AFTER that observation: never
+        // treat a lone not-confirmed status as permission to replay a write.
+        const second=await call(path);
+        if(second.state==='committed'){await finish(second.result,pending);emit({busy:''});await load(true);return;}
+        if(second.state!=='not_confirmed'||second.requestId!==pending.body.requestId)throw Error('The original save cannot yet be resolved. Your edits are kept.');
+        const document=recoverHolidayDraft(savedDocument,pending.body.document,localDocument,latest.document);
+        const archive={request:pending,document:localDocument,savedDocument,choices:clone(state.choices),observedRevision:latest.revision,reason:'not-confirmed-after-newer-committed-revision'};
+        emit({pending:null,revision:latest.revision,savedDocument:clone(latest.document),document,workspace,preview:null,choices:{},recoveredDraftRequests:[...(state.recoveredDraftRequests||[]),archive],message:'The older save did not commit. Your holiday edits are kept alongside the latest saved draft. Use Save academic year to save them.'});
+      } catch(e){emit({error:e.message||'Recovery is unavailable. Your original request and edits are kept.'});}
+      finally{emit({busy:''});}
+    },
     select(draftId, savedOnly = false) {
       if (!active()) return;
       const next = state.workspace.timelines.flatMap(t => t.drafts.map(d => ({ ...d, timelineId: t.id }))).find(d => d.draftId === draftId);
@@ -128,4 +155,33 @@ export function createPlannerWorkspace({ scope, api, storage, uuid = () => crypt
 export function clearPlannerDraftsForOrganisation(organisationId, storage) {
   if (!organisationId || !storage) return;
   for (let i=storage.length-1;i>=0;i--) { const key=storage.key(i);if(key?.startsWith('plannix-planner-draft-v1:') && key.split(':')[2]===organisationId)storage.removeItem(key); }
+}
+
+// Explicit recovery only: preserve newer placements/layout and merge holiday
+// edits by stable ID. Conflicting edits never pick a winner silently.
+export function recoverHolidayDraft(base,pending,local,latest) {
+ const canonical=value=>value&&typeof value==='object'?(Array.isArray(value)?value.map(canonical):Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]))):value;
+ const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+ if(!base||!pending||!local||!latest)throw Error('Saved draft comparison is unavailable. Your edits are kept.');
+ for(const key of new Set([...Object.keys(base),...Object.keys(local)])){
+  if(key!=='closures'&&!same(local[key],base[key])&&!same(local[key],latest[key]))throw Error('Other timetable edits need review before recovery. Your original request and edits are kept.');
+ }
+ const maps=[base,pending,local,latest].map(d=>new Map(d.closures.map(c=>[c.id,c])));
+ const [old,sent,desired,current]=maps;const merged=new Map(current);
+ for(const id of new Set([...old.keys(),...sent.keys(),...desired.keys()])){
+  const want=desired.get(id);if(same(want,old.get(id))&&same(want,sent.get(id)))continue;
+  let currentId=id;
+  // A later save can re-create an otherwise identical holiday with a new ID.
+  // Match only one exact non-ID payload; ambiguity stays blocked for review.
+  const withoutId=value=>{if(!value)return value;const {id,...fields}=value;return fields;};
+  if(!want&&!current.has(id)){
+   const previous=sent.get(id)||old.get(id);const matches=[...current].filter(([,value])=>same(withoutId(value),withoutId(previous)));
+   if(matches.length>1)throw Error('More than one saved holiday matches this removal. Your original request and edits are kept for review.');
+   if(matches.length===1){currentId=matches[0][0];merged.delete(currentId);continue;}
+  }
+  const saved=current.get(currentId);
+  if(!same(saved,old.get(id))&&!same(saved,sent.get(id))&&!same(saved,want))throw Error('This holiday was also changed in the saved draft. Your original request and edits are kept for review.');
+  if(want)merged.set(id,clone(want));else merged.delete(currentId);
+ }
+ return {...clone(latest),closures:[...merged.values()]};
 }

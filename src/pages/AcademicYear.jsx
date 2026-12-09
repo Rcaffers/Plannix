@@ -14,7 +14,7 @@ import {
 import AcademicYearDates from '../components/AcademicYearDates';
 import './Settings.css';
 
-export default function AcademicYear({ userId, draftMode = false, onDraftChange, draftValue, savedDraftHolidays = [], onDatesSaved, dateEditBlocked = false, dateEditBusy = false, calendarFeedback }) {
+export default function AcademicYear({ userId, draftMode = false, onDraftChange, draftValue, savedDraftHolidays = [], onDatesSaved, dateEditBlocked = false, dateEditBusy = false, saveBlocked = false, calendarFeedback }) {
   const newHolidayId = draftMode ? () => crypto.randomUUID() : legacyHolidayId;
   const {
     teachingDay,creationBlocked,refreshTeachingDay,academicYears, selectedAcademicYearId, academicYear, isLoading, isSaving, error, requestReference,
@@ -116,7 +116,7 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (isSaving) return;
+    if (isSaving || saveBlocked) return;
     const normalized = normalizeAcademicYear(draft);
     const invalidHoliday = draft.holidays.find(({ label, startDate, endDate }) => suggestionError({ label, startDate, endDate }, draft.startDate, draft.endDate)) || duplicateHoliday(draft.holidays);
     const validationError = draft.holidays.map(({ label, startDate, endDate }) =>
@@ -137,6 +137,7 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
   }
 
   async function handleYearChange(event) {
+    if (saveBlocked) return;
     const nextId = event.target.value;
     if (!approveDiscard()) { event.target.value = selectedAcademicYearId || ''; return; }
     setSavedFlash(false);
@@ -146,6 +147,7 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
   }
 
   async function handleCreate() {
+    if (saveBlocked) return;
     if(await createAcademicYear(approveDiscard)===false)return;
     setSavedFlash(false);
     setFormError('');
@@ -419,12 +421,12 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
         <div className="settings-year-picker">
           <div className="settings-field">
             <label htmlFor="academic-year-selector">Selected academic year</label>
-            <select id="academic-year-selector" value={selectedAcademicYearId || ''} onChange={handleYearChange} disabled={isLoading || isSaving}>
+            <select id="academic-year-selector" value={selectedAcademicYearId || ''} onChange={handleYearChange} disabled={isLoading || isSaving || saveBlocked}>
               <option value="">{academicYears.length ? 'Choose an academic year' : 'No academic year selected'}</option>
               {academicYears.map((year) => <option key={year.id} value={year.id}>{year.label}</option>)}
             </select>
           </div>
-          <button type="button" className="add-row-button" onClick={handleCreate} disabled={isLoading || isSaving}>Create academic year</button>
+          <button type="button" className="add-row-button" onClick={handleCreate} disabled={isLoading || isSaving || saveBlocked}>Create academic year</button>
         </div>
         {creationBlocked&&<p role="alert" className="settings-hint settings-hint--error">{teachingDay?.status==='error'?'Could not check your saved teaching day. Please retry.':'Set up and save your teaching day before creating an academic year.'} <Link to="/settings">Set up teaching day</Link>{teachingDay?.status==='error'&&<button type="button" className="settings-reset" onClick={()=>refreshTeachingDay?.()}>Try again</button>}</p>}
         {isLoading ? <p role="status" className="visually-hidden">Loading academic years…</p> : null}
@@ -537,9 +539,10 @@ export default function AcademicYear({ userId, draftMode = false, onDraftChange,
           </section>
 
           <div className="settings-actions">
-            <button type="submit" className="settings-save" disabled={isSaving || isLoading}>
+            <button type="submit" className="settings-save" disabled={isSaving || isLoading || saveBlocked} aria-describedby={saveBlocked ? 'academic-year-save-blocked' : undefined}>
               Save academic year
             </button>
+            {saveBlocked&&<p id="academic-year-save-blocked" className="settings-hint" role="status">You can keep editing. Check the original save’s status below before saving again.</p>}
           </div>
           {formError ? <p className="settings-hint settings-hint--error" role="alert">{formError}</p> : null}
           {calendarFeedback}
