@@ -25,6 +25,7 @@ function publicUser(value, expectedId) {
 
 export function createServerAuthController() {
   if (!serverManagedAuth) throw new Error('Server-managed authentication is disabled.');
+  let loginPending = false;
   let current = null;
   let sessionName = null;
   let pendingContext = null;
@@ -111,14 +112,19 @@ export function createServerAuthController() {
       return { authenticated:true, confirmationPending:false, user:resultAfter.user };
     },
     async login(input) {
-      await bootstrapServerSession();
-      await mutate('/login', input);
-      const resultAfter = await readCurrent();
-      if (resultAfter.state !== 'authenticated') throw resultAfter.error || unavailable();
-      // Avoid suspending the planner after this tab's validated login.
-      notifyServerSessionChange({ reconcileThisTab:false });
-      currentGeneration = serverSessionGeneration();
-      return resultAfter.user;
+      if (loginPending) throw changed();
+      loginPending = true;
+      try {
+        await bootstrapServerSession();
+        await mutate('/login', input);
+        const resultAfter = await readCurrent();
+        if (resultAfter.state === 'stale') throw changed();
+        if (resultAfter.state !== 'authenticated') throw resultAfter.error || unavailable();
+        // Avoid suspending the planner after this tab's validated login.
+        notifyServerSessionChange({ reconcileThisTab:false });
+        currentGeneration = serverSessionGeneration();
+        return resultAfter.user;
+      } finally { loginPending = false; }
     },
     async restoreSession() {
       return readCurrent({ bootstrap:true });
@@ -138,6 +144,10 @@ export function createServerAuthController() {
       let active = true;
       let pendingVerification = false;
       const changed = (event) => {
+        // Login verifies the settled cookie through status + me itself. A
+        // redundant focus read must not supersede that verification. Genuine
+        // cross-tab/session-change events continue to invalidate/reconcile.
+        if (event?.type === 'focus' && loginPending) return;
         const observedId = authTestOperationId();
         const suspend = () => { pendingVerification = true; onPending?.(); };
         if (event?.type !== 'focus') suspend();

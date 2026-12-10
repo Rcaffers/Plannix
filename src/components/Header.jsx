@@ -14,6 +14,7 @@ import { headerNavLinks } from '../utils/headerNav';
 import { SETTINGS_SUBNAV_ITEMS } from './SettingsSubnav';
 import { PLANNIX_OPEN_LOGIN_EVENT, PLANNIX_OPEN_SIGNUP_EVENT } from '../utils/plannixEvents';
 import { administeredOrganisations } from '../utils/organisationMemberships';
+import LoadingSpinner from './LoadingSpinner';
 import './Header.css';
 
 export default function Header({
@@ -57,6 +58,7 @@ export default function Header({
       loginOperation.current += 1;
       browserResetBusy.current = false;
       setBrowserResetOffer(null); setIsBrowserResetting(false); setBrowserResetMessage('');
+      setIsLoginSubmitting(false);setLoginError('');
     };
     window.addEventListener('plannix-server-session-change',changed);
     window.addEventListener('plannix-server-session-mismatch',changed);
@@ -71,7 +73,7 @@ export default function Header({
       loginOperation.current += 1;
       browserResetBusy.current = false;
       setBrowserResetOffer(null); setIsBrowserResetting(false); setBrowserResetMessage('');
-      setIsLoginOpen(false);
+      setIsLoginOpen(false);setLoginError('');setIsLoginSubmitting(false);
       setLoginForm(current => ({...current,password:''}));
     }
   }, [user?.id]);
@@ -191,7 +193,7 @@ export default function Header({
     loginOperation.current += 1;
     browserResetBusy.current = false;
     setBrowserResetOffer(null); setIsBrowserResetting(false); setBrowserResetMessage('');
-    setIsLoginOpen(false);
+    setIsLoginOpen(false);setIsLoginSubmitting(false);
     setLoginError('');
     setLoginSuccess('');
     setLoginModalPane('login');
@@ -206,6 +208,7 @@ export default function Header({
   };
 
   const openLogin = () => {
+    loginOperation.current += 1;setLoginError('');setLoginSuccess('');setIsLoginSubmitting(false);
     setIsSignupOpen(false);
     setSignupError('');
     setSignupSuccess('');
@@ -269,7 +272,7 @@ export default function Header({
 
   const handleLoginSubmit = async (event) => {
     event.preventDefault();
-    if (isLoginSubmitting || browserResetBusy.current) return;
+    if (isLoginSubmitting || browserResetBusy.current || isAuthLoading) return;
     const operation = ++loginOperation.current;
     setBrowserResetOffer(null); setBrowserResetMessage('');
     setLoginError('');
@@ -298,7 +301,7 @@ export default function Header({
       if (serverManagedAuth && error?.browserResetOffer) setBrowserResetOffer(error.browserResetOffer);
       if (error?.name !== 'AbortError') setLoginError(error.message || 'Login failed. Please try again.');
     } finally {
-      setIsLoginSubmitting(false);
+      if(operation===loginOperation.current)setIsLoginSubmitting(false);
     }
   };
 
@@ -742,7 +745,7 @@ export default function Header({
                     </button>
                   </div>
 
-                  <p className="visually-hidden" role="status">{isLoginSubmitting ? 'Logging in…' : ''}</p>
+                  <p className="visually-hidden" role="status">{isLoginSubmitting ? 'Logging in…' : isAuthLoading ? 'Checking your session…' : ''}</p>
                   {loginError ? <p className="login-message error" role="alert">{loginError}</p> : null}
                   {loginSuccess ? <p className="visually-hidden" role="status">{loginSuccess}</p> : null}
 
@@ -759,8 +762,9 @@ export default function Header({
                     {isBrowserResetting ? 'Resetting browser sign-in…' : browserResetMessage}
                   </p>
 
-                  <button ref={loginSubmitButton} type="submit" className="login-submit" disabled={isLoginSubmitting || isBrowserResetting}>
+                  <button ref={loginSubmitButton} type="submit" className="login-submit" disabled={isLoginSubmitting || isBrowserResetting || isAuthLoading}>
                     Login
+                    <span aria-hidden="true"><LoadingSpinner active={isLoginSubmitting || isAuthLoading} label=""/></span>
                   </button>
 
                   <p className="login-switch">

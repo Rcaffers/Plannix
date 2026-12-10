@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { matchPath, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import './App.css';
 import Header from './components/Header';
+import LoadingSpinner from './components/LoadingSpinner';
 import Hero from './components/Hero';
 import HomeHighlights from './components/HomeHighlights';
 import DatedTimetable from './components/DatedTimetable';
@@ -82,11 +83,11 @@ export default function App() {
     profileVisit.current = { path: location.pathname, index: profileVisit.current.index + 1 };
   }
   useEffect(() => {
-    let isMounted = true;
+    let isMounted = true;let restoreTerminal = false;
 
     const cleanup = authController.subscribe({
       onPending: () => { if (isMounted) { userIdRef.current = null; setUser(null);
-        setVerifiedProfileKey(null); setIsAuthLoading(true); } },
+        setVerifiedProfileKey(null); setSessionVerificationError(false); setIsAuthLoading(true); } },
       onUser: (nextUser) => { if (isMounted) { if (userIdRef.current !== nextUser?.id) { logoutFailedAccountRef.current = null; logoutFailedContextRef.current = null; setLogoutError(''); setLogoutCanSkipCleanup(false); } userIdRef.current = nextUser?.id || null; setUser(nextUser); setSessionVerificationError(false); setIsAuthLoading(false); } },
       onSignedOut: () => { if (isMounted) { logoutFailedAccountRef.current = null; logoutFailedContextRef.current = null; setLogoutCanSkipCleanup(false); userIdRef.current = null; setUser(null); setSessionVerificationError(false); setIsAuthLoading(false); } },
       onError: () => { if (isMounted) { userIdRef.current = null; setUser(null); setSessionVerificationError(true); setIsAuthLoading(false); } },
@@ -95,6 +96,7 @@ export default function App() {
       if (!isMounted) return;
       if (serverManagedAuth) {
         if (result.state === 'stale') return;
+        restoreTerminal = true;
         if (result.state === 'verification-failure') {
           if (!userIdRef.current) { setUser(null); setSessionVerificationError(true); }
           return;
@@ -104,10 +106,11 @@ export default function App() {
         setUser(nextUser);
         return;
       }
+      restoreTerminal = true;
       userIdRef.current = result?.id || null;
       setUser(result);
     }).finally(() => {
-      if (isMounted) setIsAuthLoading(false);
+      if (isMounted && restoreTerminal) setIsAuthLoading(false);
     });
     return () => {
       isMounted = false;
@@ -153,6 +156,7 @@ export default function App() {
     if (serverManagedAuth && !authController.isCurrentUser(loggedInUser))
       throw new DOMException('Account changed.', 'AbortError');
     setLogoutError('');
+    setSessionVerificationError(false);setIsAuthLoading(false);
     setLogoutCanSkipCleanup(false);
     logoutFailedAccountRef.current = null;
     userIdRef.current = loggedInUser?.id || null;
@@ -317,7 +321,7 @@ export default function App() {
     if (state === 'loading') {
       if (serverManagedAuth && matchPath({ path: '/profile', end: true }, location.pathname))
         return <ProfileVerificationView />;
-      return <main aria-busy="true"><p role="status" className="visually-hidden">Checking your session…</p></main>;
+      return <main aria-busy="true" className="container"><LoadingSpinner label="Checking your session…"/></main>;
     }
     if (state === 'public') {
       return (

@@ -408,6 +408,7 @@
 }
 
 .login-submit {
+  position: relative;
   margin-top: 8px;
   min-height: 44px;
   border: 1px solid transparent;
@@ -755,4 +756,11 @@
   .nav-mobile-burger {
     display: none !important;
   }
+}
+
+.login-submit .loading-spinner {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
 }
