@@ -11,6 +11,16 @@ export function londonCalendarToday(now = new Date()) {
   return `${value.year}-${value.month}-${value.day}`;
 }
 
+// A report lesson is an active teaching occurrence. Calendar range headings
+// are presentation separators, never lessons or completion-count inputs.
+export function isActiveClassMonitorLesson(row) {
+  return row.type === 'lesson' && row.cancelled !== true;
+}
+export function activeClassMonitorRows(rows) {
+  return rows.filter(row => isActiveClassMonitorLesson(row)
+    || row.cancelled !== true && ['holiday', 'school-unknown'].includes(row.type));
+}
+
 export function isPastClassMonitorRow(row, today) {
   const finalDate = row.type === 'holiday' || row.type === 'school-unknown'
     ? row.endDate || row.visibleEnd : row.date;
@@ -80,14 +90,13 @@ export function holidayReportKind(holiday) {
   return 'school-unknown';
 }
 
-/** Saved dated overrides are authoritative; closed days use their repeating pattern. */
-export function buildClassMonitor({ year, from, to, classId, datedWeeks, recurringWeeks, periods }) {
+/** Saved dated overrides are authoritative; closed dates never create lesson rows. */
+export function buildClassMonitor({ year, from, to, classId, datedWeeks, periods }) {
   const orderedPeriods = [...periods].filter(p => p.type === 'teaching')
     .sort((a, b) => a.order - b.order || (a.number ?? 0) - (b.number ?? 0)
       || String(a.id).localeCompare(String(b.id)));
   const periodOrder = new Map(orderedPeriods.map((period, index) => [period.id, index]));
   const periodById = new Map(orderedPeriods.map(period => [period.id, period]));
-  const repeatingById = new Map(recurringWeeks.map(week => [week.weekId, week.sessions]));
   const rows = [];
   for (const holiday of year.holidays || []) {
     const start = holiday.startDate, end = holiday.endDate || start;
@@ -99,22 +108,18 @@ export function buildClassMonitor({ year, from, to, classId, datedWeeks, recurri
       visibleEnd: end > to ? to : end });
   }
   for (const week of datedWeeks) {
-    const repeating = repeatingById.get(week.repeatingWeekId) || [];
     for (let day = 0; day < 5; day += 1) {
       const date = addCalendarDays(week.weekStartDate, day);
       if (date < from || date > to || date < year.startDate || date > year.endDate) continue;
       const closed = (year.holidays || []).filter(h => h.startDate <= date && date <= (h.endDate || h.startDate));
-      if (closed.some(h => holidayReportKind(h) !== 'closure')) continue;
-      const sessions = closed.length ? repeating : week.sessions;
-      const reason = [...closed].sort((a, b) => a.startDate.localeCompare(b.startDate)
-        || a.label.localeCompare(b.label) || String(a.id || '').localeCompare(String(b.id || '')))[0];
-      for (const session of sessions) {
-        if (session.classId !== classId || session.day !== day || !periodOrder.has(session.periodId)) continue;
+      if (closed.length) continue;
+      for (const session of week.sessions) {
+        if (session.cancelled === true || session.classId !== classId || session.day !== day || !periodOrder.has(session.periodId)) continue;
         const period = periodById.get(session.periodId);
-        rows.push({ type: closed.length ? 'closure' : 'lesson', date,
+        rows.push({ type: 'lesson', date,
           periodOrder: periodOrder.get(session.periodId), periodId: session.periodId,
           startTime: period.startTime, endTime: period.endTime,
-          label: reason?.label || '', title: session.title, notes: session.notes,
+          label: '', title: session.title, notes: session.notes,
           sessionId: session.id || null });
       }
     }

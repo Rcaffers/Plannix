@@ -8,7 +8,7 @@ import { fetchDatedTimetableSessions, fetchRecurringTimetableSessions } from '..
 import {plannerApi} from '../utils/plannerApi.js';
 import {readEffectiveWeek,coherentEffectiveWeeks,datedClasses,datedMonitorRows} from '../utils/effectiveSchedule.js';
 import { safeRequestReference } from '../utils/requestReference.js';
-import { buildClassMonitor, isPastClassMonitorRow, londonCalendarToday, reportDateError, reportMondays, mondayFor } from '../utils/classMonitor.js';
+import { buildClassMonitor, activeClassMonitorRows, isPastClassMonitorRow, londonCalendarToday, reportDateError, reportMondays, mondayFor } from '../utils/classMonitor.js';
 import { buildClassMonitorWorkbook, classMonitorFilename } from '../utils/classMonitorWorkbook.js';
 import '../components/ProjectCard.css';
 import './Settings.css';
@@ -64,7 +64,8 @@ export default function Reports({ user, clock = systemClock, readSchedule = plan
   const active = result.scope === scope ? {...result,status:classId?result.status:'idle', rows:result.kind === 'dated' ? datedMonitorRows({weeks:result.weeks,classId,from,to}) : result.rows} : { scope, status: scope ? 'loading' : 'idle', rows: [], error: null };
   const displayScope = `${user?.id || ''}:${user?.organisationId || ''}:${yearId || ''}:${classId}`;
   const hidePast = lessonDisplay.scope !== displayScope || lessonDisplay.hidePast;
-  const displayedRows = hidePast ? active.rows.filter(row => !isPastClassMonitorRow(row, today)) : active.rows;
+  const reportRows = activeClassMonitorRows(active.rows);
+  const displayedRows = hidePast ? reportRows.filter(row => !isPastClassMonitorRow(row, today)) : reportRows;
   const selectedClass = savedClasses.find(entry => entry.id === classId);
   const canUseReport = Boolean(scope && selectedClass && active.status === 'ready' && !dateError
     && !yearError && (active.kind === 'dated' || (!classes.error && !layout.error && !classes.isLoading && !layout.isLoading)));
@@ -132,7 +133,7 @@ export default function Reports({ user, clock = systemClock, readSchedule = plan
     if (!canUseReport) return;
     setExportError({ scope: '', message: '' });
     try {
-      const bytes = buildClassMonitorWorkbook({ rows: active.rows, className: selectedClass.name,
+      const bytes = buildClassMonitorWorkbook({ rows: displayedRows, className: selectedClass.name,
         academicYear: academicYear.label, from, to, limitations: REPORT_LIMITATIONS });
       const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
       const link = document.createElement('a');
@@ -196,7 +197,7 @@ export default function Reports({ user, clock = systemClock, readSchedule = plan
       </div> : null}
       {active.status === 'ready' ? <section id="class-monitor-results" className="reports-results" aria-label={`Class Monitor for ${selectedClass?.name || 'class'}`}>
         {hidePast && !displayedRows.some(row => row.type === 'lesson') ? <p role="status">No current or future lessons for this class in the selected dates.</p> : null}
-        {!hidePast && !active.rows.length ? <p>No scheduled lessons or school closures for this class in the selected dates.</p> : null}
+        {!hidePast && !reportRows.length ? <p>No scheduled lessons or school closures for this class in the selected dates.</p> : null}
         {displayedRows.map((row, index) => ['holiday', 'school-unknown'].includes(row.type)
           ? <article className="reports-holiday" key={`holiday-${index}`}><h3>{row.type === 'school-unknown' ? `School holiday or closure — ${row.label}` : row.label}</h3>
             <p>{dateLabel(row.visibleStart)} – {dateLabel(row.visibleEnd)}{row.visibleStart !== row.startDate || row.visibleEnd !== row.endDate ? ' (portion in selected dates)' : ''}</p></article>

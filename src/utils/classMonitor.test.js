@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addCalendarDays, buildClassMonitor, holidayReportKind, isPastClassMonitorRow,
+import { addCalendarDays, activeClassMonitorRows, isActiveClassMonitorLesson, buildClassMonitor, holidayReportKind, isPastClassMonitorRow,
   londonCalendarToday, MAX_DATED_REPORT_WEEKS, mondayFor, reportDateError,
   reportMondays, REPORT_RANGE_LIMIT_MESSAGE } from './classMonitor.js';
 
@@ -60,7 +60,7 @@ test('inclusive week selection retains unclassified school ranges and closure we
   ] }), ['2026-11-02']);
 });
 
-test('dated A/B weeks, duplicate-slot lessons, INSET slots and holiday separators stay distinct', () => {
+test('dated A/B lessons remain distinct without INSET lesson rows', () => {
   const input = { year, from: '2026-09-01', to: '2026-11-02', classId, periods,
     recurringWeeks: [{ weekId: 'week-a', sessions: [session('a', 'Pattern A', 1), session('a2', 'Second lesson', 1)] },
       { weekId: 'week-b', sessions: [session('b', 'Pattern B', 0)] }],
@@ -69,13 +69,12 @@ test('dated A/B weeks, duplicate-slot lessons, INSET slots and holiday separator
       { weekStartDate: '2026-11-02', repeatingWeekId: 'week-b', sessions: [session('dated', 'Dated B', 0)] },
     ] };
   const rows = buildClassMonitor(input);
-  assert.equal(rows.filter(row => row.type === 'closure').length, 2);
-  assert.ok(rows.filter(row => row.type === 'closure').every(row => row.date === '2026-09-01' && row.label === 'INSET Day'));
+  assert.equal(rows.filter(row => row.type === 'closure').length, 0);
   assert.equal(rows.filter(row => row.type === 'lesson').length, 1);
   assert.equal(rows.find(row => row.type === 'lesson').title, 'Dated B');
   assert.deepEqual(rows.find(row => row.type === 'school-unknown'), { type: 'school-unknown', date: '2026-10-26', label: 'Half term',
     startDate: '2026-10-26', endDate: '2026-10-30', visibleStart: '2026-10-26', visibleEnd: '2026-10-30' });
-  assert.deepEqual(rows.map(row => row.date), ['2026-09-01', '2026-09-01', '2026-10-26', '2026-11-02']);
+  assert.deepEqual(rows.map(row => row.date), ['2026-10-26', '2026-11-02']);
   assert.deepEqual(buildClassMonitor({ ...input, from: '2026-10-28', to: '2026-10-29' }).map(row =>
     [row.type, row.visibleStart, row.visibleEnd]), [['school-unknown', '2026-10-28', '2026-10-29']]);
 });
@@ -85,7 +84,7 @@ test('empty slots and unscheduled lessons never become report entries', () => {
     recurringWeeks: [], datedWeeks: [{ weekStartDate: '2027-01-04', sessions: [{ ...session('other', 'Other class'), classId: 'class-b' }], repeatingWeekId: 'week-a' }] }), []);
 });
 
-test('configured period order wins over input order, and overlapping closures do not duplicate slots', () => {
+test('overlapping closures do not reconstruct lessons from the repeating pattern', () => {
   const later = { id: 'period-2', type: 'teaching', number: 2, order: 2, startTime: '10:00', endTime: '11:00' };
   const sameDate = { ...year, holidays: [
     { label: 'INSET Day', closureType: 'closure', startDate: '2026-09-01', endDate: '2026-09-01' },
@@ -95,9 +94,7 @@ test('configured period order wins over input order, and overlapping closures do
     periods: [later, ...periods], recurringWeeks: [{ weekId: 'week-a', sessions: [
       { ...session('second', 'Later', 1), periodId: later.id }, session('first', 'Earlier', 1),
     ] }], datedWeeks: [{ weekStartDate: '2026-08-31', repeatingWeekId: 'week-a', sessions: [] }] });
-  assert.deepEqual(rows.map(row => [row.type, row.sessionId, row.label]), [
-    ['closure', 'first', 'INSET Day'], ['closure', 'second', 'INSET Day'],
-  ]);
+  assert.deepEqual(rows.map(row => [row.type, row.sessionId, row.label]), []);
 });
 
 test('only configured teaching periods receive sequential report numbers across registration, break and lunch', () => {
@@ -117,13 +114,14 @@ test('only configured teaching periods receive sequential report numbers across 
     { weekStartDate: '2027-01-04', repeatingWeekId: 'week-a', sessions: recurring },
     { weekStartDate: '2027-01-11', repeatingWeekId: 'week-a', sessions: [] },
   ] });
-  for (const type of ['lesson', 'closure']) {
+  for (const type of ['lesson']) {
     const matching = rows.filter(row => row.type === type);
     assert.deepEqual(matching.map(row => [row.periodOrder + 1, row.periodId, row.startTime, row.endTime]), [
       [1, 'first', '09:00', '10:00'], [2, 'second', '11:00', '12:00'], [3, 'third', '12:30', '13:30'],
     ]);
   }
-  assert.equal(rows.length, 6);
+  assert.equal(rows.length, 3);
+  assert.equal(rows.filter(row => row.type === 'closure').length, 0);
 });
 
 test('public duration never implies missed lessons; unclassified school duration never implies INSET', () => {
@@ -145,7 +143,7 @@ test('public duration never implies missed lessons; unclassified school duration
   assert.deepEqual(reportMondays('2026-09-14', '2026-09-18', { ...year, holidays }), ['2026-09-14']);
 });
 
-test('explicit multi-day closures use each affected recurring slot and overlapping ranges do not duplicate them', () => {
+test('explicit multi-day closures never reconstruct cancelled teaching slots from the repeating pattern', () => {
   const holidays = [
     { label: 'Training', closureType: 'closure', startDate: '2026-09-07', endDate: '2026-09-11' },
     { label: 'Other closure', closureType: 'closure', startDate: '2026-09-08', endDate: '2026-09-09' },
@@ -153,9 +151,7 @@ test('explicit multi-day closures use each affected recurring slot and overlappi
   const rows = buildClassMonitor({ year: { ...year, holidays }, from: '2026-09-08', to: '2026-09-09', classId,
     periods, recurringWeeks: [{ weekId: 'week-a', sessions: [session('tuesday', 'Pattern', 1), session('wednesday', 'Pattern', 2)] }],
     datedWeeks: [{ weekStartDate: '2026-09-07', repeatingWeekId: 'week-a', sessions: [] }] });
-  assert.deepEqual(rows.map(row => [row.type, row.date, row.sessionId, row.label]), [
-    ['closure', '2026-09-08', 'tuesday', 'Training'], ['closure', '2026-09-09', 'wednesday', 'Training'],
-  ]);
+  assert.deepEqual(rows.map(row => [row.type, row.date, row.sessionId, row.label]), []);
   assert.deepEqual(reportMondays('2026-09-07', '2026-09-11', { ...year, holidays }), ['2026-09-07']);
 });
 
@@ -172,4 +168,20 @@ test('past filtering uses inclusive saved range ends for all holiday and closure
     assert.equal(isPastClassMonitorRow({type,visibleEnd:'2027-03-28',endDate:today},today),false);
     assert.equal(isPastClassMonitorRow({type,visibleEnd:'2027-03-28',endDate:'2027-04-02'},today),false);
   }
+});
+
+
+test('shared active-only eligibility keeps past lessons, excludes cancellations and preserves source records', () => {
+  const input = [
+    {type:'lesson', date:'2026-09-01',title:'Past active',notes:'Saved',resources:[{id:'r1'}]},
+    {type:'lesson', date:'2026-12-15',title:'Future active'},
+    {type:'lesson', cancelled:true,title:'Retained cancelled',notes:'History',resources:[{id:'r2'}]},
+    {type:'closure',title:'Retained INSET'}, {type:'holiday',label:'Christmas'},
+  ];
+  const before=structuredClone(input), rows=activeClassMonitorRows(input);
+  assert.deepEqual(rows.filter(isActiveClassMonitorLesson).map(r=>r.title),['Past active','Future active']);
+  assert.equal(rows.filter(isActiveClassMonitorLesson).length,2);
+  assert.equal(rows.filter(r=>isActiveClassMonitorLesson(r)&&r.title).length,2);
+  assert.equal(rows.length,3);
+  assert.deepEqual(input,before);
 });

@@ -143,7 +143,7 @@ async function run() {
     && !host.querySelector('.reports-results').textContent.includes('INSET Day')
     && !host.querySelector('.reports-results').textContent.includes('Half term')
     && host.querySelector('.reports-results').textContent.includes('Dated title')
-    && host.querySelector('.reports-results').textContent.includes('Training day'),
+    && !host.querySelector('.reports-results').textContent.includes('Training day'),
     'opening a class defaults to current/future entries, excluding past lessons, INSET and holiday annotations');
   for (const day of ['2026-10-28','2026-10-30']) {
     flushSync(()=>window.setReportNow(day+'T12:00:00Z')); await settle();
@@ -154,11 +154,11 @@ async function run() {
   check(!host.querySelector('.reports-results').textContent.includes('Half term'),'holiday range disappears only after its inclusive end');
   flushSync(()=>window.setReportNow('2026-11-02T12:00:00Z')); await settle();
   flushSync(()=>hideButton().click()); await settle();
-  check(host.textContent.includes('Lesson not held — INSET Day')
+  check(!host.textContent.includes('Lesson not held — INSET Day')
     && host.textContent.includes('School holiday or closure — Half term')
     && host.textContent.includes('Public day') && !host.textContent.includes('Lesson not held — Public day')
     && host.textContent.includes('Dated title') && host.textContent.includes('Dated notes'),
-  'closed pattern slot, holiday separator and dated lesson render as text');
+  'cancelled pattern slots are excluded while calendar headings and dated lessons remain');
   const inset = [...host.querySelectorAll('.reports-entry')].find(node => node.textContent.includes('INSET Day'));
   const insetSlots = [...host.querySelectorAll('.reports-entry')].filter(node => node.textContent.includes('INSET Day'));
   const training = [...host.querySelectorAll('.reports-entry')].find(node => node.textContent.includes('Training day'));
@@ -169,13 +169,13 @@ async function run() {
   const publicDay = [...host.querySelectorAll('.reports-holiday')].find(node => node.textContent.includes('Public day'));
   const pastTile = pastLesson?.querySelector('.reports-lesson');
   const todayTile = dated?.querySelector('.reports-lesson');
-  check(insetSlots.map(node => node.querySelector('.reports-entry-date')?.textContent.split(' · ')[1]).join(',') === 'Period 1,Period 2'
-    && trainingSlots.map(node => node.querySelector('.reports-entry-date')?.textContent.split(' · ')[1]).join(',') === 'Period 1,Period 2'
+  check(insetSlots.length === 0
+    && trainingSlots.length === 0
     && pastLesson?.querySelector('.reports-entry-date')?.textContent.endsWith('Period 1')
     && dated?.querySelector('.reports-entry-date')?.textContent.endsWith('Period 1')
     && [...host.querySelectorAll('.reports-entry-date')].every(node => !/\b\d{2}:\d{2}\b/.test(node.textContent))
     && !halfTerm?.textContent.includes('Period '),
-  'lessons and missed closures display teaching-only period numbers without changing holiday labels');
+  'active lessons retain teaching-only period numbers and closed slots are absent');
   const goldReportStyle = node => {
     const style = getComputedStyle(node);
     return style.backgroundColor === 'rgba(250, 240, 220, 0.55)'
@@ -189,11 +189,9 @@ async function run() {
     && getComputedStyle(todayTile).backgroundColor === 'rgb(232, 246, 232)'
     && getComputedStyle(pastTile.querySelector('.session-lesson-notes')).color === 'rgb(61, 41, 36)'
     && getComputedStyle(pastLesson).borderLeftWidth === '1px'
-    && goldReportStyle(inset) && goldReportStyle(training) && goldReportStyle(halfTerm) && goldReportStyle(publicDay)
-    && inset.textContent.includes('Lesson not held — INSET Day')
-    && training.textContent.includes('Lesson not held — Training day')
+    && !inset && !training && goldReportStyle(halfTerm) && goldReportStyle(publicDay)
     && halfTerm.textContent.includes('School holiday or closure — Half term'),
-  'past lesson tiles retain orange; closures and school/public ranges use solid gold report borders and original labels');
+  'past active lessons retain orange and calendar ranges retain their gold borders and labels');
   const fullTitles = [...host.querySelectorAll('.reports-results .session-lesson-title')].map(node=>node.textContent);
   const beforeToggleRequests=requests.length;
   check(hideButton().textContent.trim()==='Hide past lessons' && hideButton().getAttribute('aria-pressed')==='false'
@@ -229,7 +227,7 @@ async function run() {
   check(host.textContent.includes('portion in selected dates') && !host.textContent.includes('Lesson not held — INSET Day'),
     'inclusive date filter clips overlapping holiday and clears old rows');
   input('#report-from', '2026-09-01'); input('#report-to', '2026-09-02'); await settle();
-  check(host.textContent.includes('Lesson not held — INSET Day') && !host.textContent.includes('Dated title'),
+  check(!host.textContent.includes('Lesson not held — INSET Day') && !host.textContent.includes('Dated title'),
     'date filter returns only its local dates');
   revisionMismatch = true; input('#report-to', '2026-09-03'); await settle();
   check(host.querySelector('.reports-error button')?.textContent === 'Retry report' && !host.querySelector('.reports-results'),

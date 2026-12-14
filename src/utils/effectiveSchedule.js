@@ -52,13 +52,12 @@ export function datedMonitorRows({weeks,classId,from,to}) {
  }
  for(const w of weeks){
   for(const l of w.lessons){
-   if(l.classId!==classId||l.date<from||l.date>to)continue;
+   if(l.cancelled||l.classId!==classId||l.date<from||l.date>to)continue;
    const day=w.days.find(d=>d.date===l.date);if(!day)throw Error('Complete dated timetable data is unavailable.');
    const periods=day.periods.filter(p=>p.type==='teaching').sort((a,b)=>a.order-b.order||String(a.id).localeCompare(String(b.id)));
    const index=periods.findIndex(p=>p.id===l.periodId);
-   // Retained cancellations can belong to an earlier period bundle.
-   if(index<0&&!l.cancelled)throw Error('Complete dated timetable data is unavailable.');
-   rows.push({type:l.cancelled?'closure':'lesson',cancelled:l.cancelled,date:l.date,periodOrder:index<0?Math.max(0,(w.bundles?.find(b=>b.versionId===l.periodVersionId)?.periods||[]).filter(p=>p.type==='teaching').sort((a,b)=>a.order-b.order).findIndex(p=>p.id===l.periodId)):index,periodId:l.periodId,periodLabel:l.periodLabel,startTime:l.startTime,endTime:l.endTime,className:l.className,roomName:l.roomName,roomId:l.roomId,label:l.cancelled?'Cancelled':'',title:l.title,notes:l.notes,resources:l.resources,sessionId:l.id});
+   if(index<0)throw Error('Complete dated timetable data is unavailable.');
+   rows.push({type:'lesson',cancelled:false,date:l.date,periodOrder:index,periodId:l.periodId,periodLabel:l.periodLabel,startTime:l.startTime,endTime:l.endTime,className:l.className,roomName:l.roomName,roomId:l.roomId,label:'',title:l.title,notes:l.notes,resources:l.resources,sessionId:l.id});
   }
  }
  return rows.sort((a,b)=>a.date.localeCompare(b.date)||(a.startTime||'').localeCompare(b.startTime||'')||String(a.sessionId||'').localeCompare(String(b.sessionId||'')));

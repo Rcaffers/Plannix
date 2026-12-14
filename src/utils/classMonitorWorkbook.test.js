@@ -23,15 +23,15 @@ test('genuine XLSX preserves report order, literal content, real date cells and 
   assert.deepEqual(report[0], REPORT_COLUMNS);
   assert.ok(report[1][0] instanceof Date);
   assert.equal(report[1][0].toISOString().slice(0, 10), '2027-03-28');
-  assert.deepEqual(report.slice(1).map(row => row[1]), ['Period 1', 'Period 2', null, null]);
+  assert.deepEqual(report.slice(1).map(row => row[1]), ['Period 1', null, null]);
   assert.deepEqual(report.slice(1).map(row => row[5]), [
-    'Lesson', 'Lesson not held — Training day', 'School holiday or closure', 'Public holiday',
+    'Lesson', 'School holiday or closure', 'Public holiday',
   ]);
   assert.equal(report[1][3], '=SUM(1,2)');
   assert.equal(report[1][4], '@private + long notes\nSecond line');
-  assert.match(report[3][4], /Displayed range: 30\/03\/2027–02\/04\/2027/);
-  assert.match(report[3][4], /Original range: 27\/03\/2027–04\/04\/2027/);
-  assert.equal(report[4][4], 'End date: 03/04/2027.');
+  assert.match(report[2][4], /Displayed range: 30\/03\/2027–02\/04\/2027/);
+  assert.match(report[2][4], /Original range: 27\/03\/2027–04\/04\/2027/);
+  assert.equal(report[3][4], 'End date: 03/04/2027.');
   const info = sheets.find(sheet => sheet.sheet === 'Report information').data;
   assert.deepEqual(info.slice(1, 4), [
     ['Report', 'Class Monitor'], ['Class', '7A'], ['Academic year', '2026/27'],
@@ -50,4 +50,15 @@ test('genuine XLSX preserves report order, literal content, real date cells and 
 test('filename drops unsafe class characters', () => {
   assert.equal(classMonitorFilename('7A/../<test>', '2026-09-01', '2027-08-31'),
     'class-monitor-7A-test-2026-09-01-to-2027-08-31.xlsx');
+});
+
+
+test('defensive export filtering preserves workbook formatting and active past planning exactly', () => {
+ const options={className:'7A',academicYear:'2026/27',from:'2026-09-01',to:'2027-08-31'};
+ const active=rows.filter(r=>r.type!=='closure');
+ const retained={type:'lesson',cancelled:true,date:'2027-03-29',title:'Cancelled secret planning',notes:'Keep internally',resources:[{id:'r'}]};
+ const source=[...rows,retained],before=structuredClone(source);
+ const expected=unzipSync(buildClassMonitorWorkbook({...options,rows:active}));
+ const actual=unzipSync(buildClassMonitorWorkbook({...options,rows:source}));
+ assert.deepEqual(actual,expected);assert.deepEqual(source,before);
 });

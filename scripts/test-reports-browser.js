@@ -119,7 +119,7 @@ try {
       && value.past?.left >= value.card.left - 1 && value.past?.right <= value.card.right + 1
       && value.past?.border === '1px' && value.past?.background === 'rgb(244, 214, 202)'
       && value.past?.outerBackground === 'rgba(255, 255, 255, 0.7)' && value.past?.outerBorder === '1px'
-      && value.yellow?.count >= 4 && value.yellow.fit && value.yellow.style,
+      && value.yellow?.count >= 2 && value.yellow.fit && value.yellow.style,
       `${width}px Reports card overflows: ${JSON.stringify(value)}`);
   }
   console.log(JSON.stringify(measurements.map(({ viewport, scroll, filters, lessons }) => ({
@@ -194,7 +194,7 @@ try {
   const allPrintedText = printedText.join(' ');
   assert.match(allPrintedText, /Class Monitor/);
   assert.match(allPrintedText, /Past dated lesson/);
-  assert.match(allPrintedText, /INSET Day/);
+  assert.doesNotMatch(allPrintedText, /INSET Day|Training day|Lesson not held/);
   assert.match(allPrintedText, /Half term/);
   assert.match(allPrintedText, /7A/);
   assert.match(allPrintedText, /2026\/27/);

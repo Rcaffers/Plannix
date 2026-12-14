@@ -29,11 +29,12 @@ test('Monitor and fixed Excel columns use frozen labels/planning across Wednesda
  assert.deepEqual(REPORT_COLUMNS,['Date','Period','Class','Lesson title','Notes','Entry type']);
  assert.equal(classMonitorExportRows(rows,'Current renamed class')[2][2].value,'New class');
 });
-test('cancelled retained planning remains attached and exports in existing columns',()=>{
- const w=fixture();w.lessons[1].cancelled=true;
- const rows=datedMonitorRows({weeks:[w],classId:'class',from:'2026-11-30',to:'2026-12-04'}),r=rows[1];
- assert.equal(r.type,'closure');assert.equal(r.notes,'Saved notes 1');assert.equal(r.resources[0].id,'resource1');
- assert.deepEqual(classMonitorExportRows([r],'class')[0].slice(3).map(c=>c.value),['Saved title 1','Saved notes 1','Lesson not held — Cancelled']);
+test('cancelled planning stays in the reader but never enters Monitor or Excel',()=>{
+ const w=fixture();w.lessons[1].cancelled=true; const before=structuredClone(w);
+ const rows=datedMonitorRows({weeks:[w],classId:'class',from:'2026-11-30',to:'2026-12-04'});
+ assert.deepEqual(rows.filter(r=>r.type==='lesson').map(r=>r.sessionId),['lesson0','lesson2']);
+ assert.ok(classMonitorExportRows(rows,'class').every(row=>row[3].value!=='Saved title 1'));
+ assert.deepEqual(w,before);assert.equal(w.lessons[1].resources[0].id,'resource1');
  assert.equal(datedMorningSummary({week:w,date:'2026-12-01',events:[]}).lessons[0].isPpa,true);
 });
 test('move and swap follow resolved dates/times with identity and planning intact',()=>{
@@ -58,4 +59,34 @@ test('frozen school/public ranges preserve grouping, weekend portions and versio
  closure.holidayType='public';rows=datedMonitorRows({weeks:[w],classId:'none',from:'2026-12-03',to:'2026-12-06'});assert.equal(rows.length,1);assert.equal(classMonitorExportRows(rows,'class')[0][5].value,'Public holiday');
  w.bundles.push({versionId:'new',effectiveFrom:'2026-12-05',closures:[]});rows=datedMonitorRows({weeks:[w],classId:'none',from:'2026-12-03',to:'2026-12-06'});assert.equal(rows[0].visibleEnd,'2026-12-04');
  w.bundles[1].closures=[structuredClone(closure)];rows=datedMonitorRows({weeks:[w],classId:'none',from:'2026-12-03',to:'2026-12-06'});assert.equal(rows.length,1);assert.equal(rows[0].visibleEnd,'2026-12-06');
+});
+
+test('manual, school and INSET cancellations before/after a Wednesday change are excluded without mutating retained history', async()=>{
+ const {monitorScope,monitorClass,monitorWeek,monitorLessons}=await import('../fixtures/activeMonitor.js');
+ const weeks=['2026-11-30','2026-12-07','2026-12-14'].map(monitorWeek),before=structuredClone(weeks);
+ for(const week of weeks)assert.equal(validateEffectiveDocument(week,monitorScope,week.weekStartDate).kind,'dated');
+ assert.deepEqual(weeks.map(w=>w.weekCode),[0,1,0]);
+ const rows=datedMonitorRows({weeks,classId:monitorClass,from:'2026-09-01',to:'2027-08-31'});
+ const active=rows.filter(r=>r.type==='lesson');
+ assert.deepEqual(active.map(r=>r.sessionId),['past','old-tuesday','new-wednesday','next-monday']);
+ assert.deepEqual(active.map(r=>[r.startTime,r.roomName]),[['09:00','22'],['09:00','22'],['10:00','24'],['10:00','24']]);
+ assert.equal(classMonitorExportRows(rows,'Year 9 English').filter(r=>r[5].value==='Lesson').length,4);
+ // The planned full-year CSV must use this active set without the UI's hide-past filter.
+ assert.equal(active[0].date,'2026-11-30');
+ assert.deepEqual(active.map(r=>r.resources[0].id),['link-past','link-old-tuesday','link-new-wednesday','link-next-monday']);
+ assert.equal(monitorLessons.filter(l=>l.cancelled).length,6);
+ for(const lesson of monitorLessons.filter(l=>l.cancelled)){
+  assert.ok(lesson.title.startsWith('Retained cancelled'));
+  assert.ok(lesson.notes);assert.ok(lesson.resources[0].url);
+  assert.ok(!active.some(r=>r.sessionId===lesson.id));
+ }
+ assert.deepEqual(weeks,before);
+ const onlyCancelled=datedMonitorRows({weeks,classId:monitorClass,from:'2026-12-07',to:'2026-12-08'});
+ assert.equal(onlyCancelled.filter(r=>r.type==='lesson').length,0);
+});
+
+
+test('filtering cancellations never conceals an incomplete source read',()=>{
+ const w=fixture();w.lessons[0].cancelled=true;delete w.lessons[0].notes;
+ assert.throws(()=>validateEffectiveDocument(w,scope,monday),/unavailable/);
 });

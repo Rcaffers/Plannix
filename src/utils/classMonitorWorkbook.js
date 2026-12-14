@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
+import { activeClassMonitorRows } from './classMonitor.js';
 
 export const REPORT_COLUMNS = ['Date', 'Period', 'Class', 'Lesson title', 'Notes', 'Entry type'];
 
@@ -29,7 +30,7 @@ const textCell = value => ({ value });
 const dateCell = value => ({ value, date: true });
 
 export function classMonitorExportRows(rows, className) {
-  return rows.map(row => {
+  return activeClassMonitorRows(rows).map(row => {
     const range = row.type === 'holiday' || row.type === 'school-unknown';
     const date = range ? row.visibleStart : row.date;
     const period = range ? '' : `Period ${row.periodOrder + 1}`;
