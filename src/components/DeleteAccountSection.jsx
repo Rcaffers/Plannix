@@ -1,3 +1,4 @@
+import { clearLessonTitleImportsForOrganisation } from '../utils/lessonTitleImport.js';
 import { clearSavedCalendarRecovery } from '../utils/savedCalendar';
 import { useEffect, useRef, useState } from 'react';
 import { createAccountDeletionController } from '../utils/accountDeletion';
@@ -39,6 +40,7 @@ export default function DeleteAccountSection({
     clearUserCaches: () => {
       try { clearSavedCalendarRecovery(callbacks.current.organisationId, window.sessionStorage); clearYearDateRecoveryForOrganisation(callbacks.current.organisationId, window.sessionStorage); clearPlannerDraftsForOrganisation(callbacks.current.organisationId, window.sessionStorage); } catch { /* Browser storage may already be unavailable. */ }
       try { clearDatedLessonsForOrganisation(callbacks.current.organisationId, window.sessionStorage); } catch { clearDatedLessonsForOrganisation(callbacks.current.organisationId); }
+      try { clearLessonTitleImportsForOrganisation(callbacks.current.organisationId, window.sessionStorage); } catch { clearLessonTitleImportsForOrganisation(callbacks.current.organisationId); }
       callbacks.current.clearUserLayout();
       callbacks.current.clearUserAcademicYear();
     },

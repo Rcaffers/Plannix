@@ -19,6 +19,7 @@ import { registerAiConnectionRoutes } from './routes/ai-connection-routes.js';
 import { registerAccountRoutes } from './routes/account-routes.js';
 import { registerAcademicYearRoutes } from './routes/academic-year-routes.js';
 import { registerEventRoutes } from './routes/event-routes.js';
+import { registerLessonTitleRoutes } from './routes/lesson-title-routes.js';
 import { registerLessonEditRoutes } from './routes/lesson-edit-routes.js';
 import { registerScheduleDraftRoutes } from './routes/schedule-draft-routes.js';
 import { registerScheduleRoutes } from './routes/schedule-routes.js';
@@ -83,6 +84,8 @@ registerAiHolidayExtractionRoutes({ app });
 registerAiImportPreviewRoutes({ app });
 registerPushRoutes({ app });
 registerMorningSummaryRoutes({ app });
+// A bounded full-year CSV preview can include read-only notes. Other endpoints keep their existing 100kb limit.
+app.use('/api/planner/lesson-titles/preview', express.json({ limit: '16mb' }));
 app.use(express.json({ limit: '100kb' }));
 
 function normalizeEmailInput(value) {
@@ -136,6 +139,7 @@ registerRoomRoutes({ app });
 registerScheduleRoutes({ app });
 registerScheduleDraftRoutes({ app });
 registerLessonEditRoutes({ app });
+registerLessonTitleRoutes({ app });
 if (env.authMode === 'server') registerServerAuthMembershipRoutes({ app,
   requireAuth: getServerAuthRuntime().requireAuth });
 registerTimetableLayoutRoutes({ app });

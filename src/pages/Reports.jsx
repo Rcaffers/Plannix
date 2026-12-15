@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import LessonTitleCsv from '../components/LessonTitleCsv.jsx';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAcademicYear } from '../context/AcademicYearContext.jsx';
 import { useClasses } from '../context/ClassContext.jsx';
@@ -36,7 +37,7 @@ async function loadDatedWeeks(scope, mondays, signal) {
 
 const systemClock = () => new Date();
 
-export default function Reports({ user, clock = systemClock, readSchedule = plannerApi, previewTimeline = null }) {
+export default function Reports({ user, clock = systemClock, readSchedule = plannerApi, previewTimeline = null, titleImportApi }) {
   const { academicYear, selectedAcademicYearId, isLoading: yearLoading, error: yearError,
     requestReference: yearReference } = useAcademicYear();
   const classes = useClasses();
@@ -45,6 +46,7 @@ export default function Reports({ user, clock = systemClock, readSchedule = plan
   const [selection, setSelection] = useState({ yearId: null, classId: '' });
   const [dates, setDates] = useState({ yearId: null, from: '', to: '' });
   const [retry, setRetry] = useState(0);
+  const titlesApplied = useCallback(() => setRetry(value => value + 1), []);
   const [lessonDisplay, setLessonDisplay] = useState({ scope:'', hidePast:true });
   const [result, setResult] = useState({ scope: '', status: 'idle', rows: [], error: null });
   const [exportError, setExportError] = useState({ scope: '', message: '' });
@@ -153,6 +155,7 @@ export default function Reports({ user, clock = systemClock, readSchedule = plan
     <h1 className="settings-title">Reports</h1>
     <div className="reports-tabs" role="group" aria-label="Report selection">
       <button type="button" className="classes-subnav-link is-active" aria-pressed="true">Class Monitor</button>
+        {selectedClass&&active.kind==='dated'&&<LessonTitleCsv key={displayScope} scope={{userId:user.id,organisationId:user.organisationId,academicYearId:yearId,classId}} available={canUseReport&&active.kind==='dated'} onApplied={titlesApplied} api={titleImportApi}/>}
     </div>
     <div className="settings-timetable-form reports-card">
       <h2 className="settings-section-title">Class Monitor</h2>
