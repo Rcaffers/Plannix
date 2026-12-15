@@ -13,16 +13,17 @@ export function fetchDatedTimetableSessions(){throw Error('No legacy reads in da
 export function fetchRecurringTimetableSessions(){throw Error('No legacy reads in dated fixture');}
 const fixtureKey='plannix-title-csv-synthetic-fixture-v1';
 const id=n=>`02000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
-const seeded=structuredClone(monitorLessons).map((l,n)=>({...l,id:id(n+1),expected:{...l.expected,contentRevision:1}}));
+const seeded=structuredClone(monitorLessons).map((l,n)=>({...l,title:l.id==='next-monday'?'':l.title,id:id(n+1),expected:{...l.expected,contentRevision:1}}));
 let data;try{data=JSON.parse(sessionStorage.getItem(fixtureKey)||'null');}catch{}
 if(!data)data={lessons:seeded,files:{},previews:{},mutations:0};
-let loseReply=false,notConfirmed=false,failCommit=false;
+let loseReply=false,notConfirmed=false,failCommit=false,delayMs=0;
 const save=()=>sessionStorage.setItem(fixtureKey,JSON.stringify(data));
 const snapshot=()=>JSON.stringify(data.lessons);
 const week=monday=>({...monitorWeek(monday),lessons:data.lessons.filter(l=>l.date>=monday&&l.date<=new Date(Date.parse(monday+'T12:00:00Z')+6*86400000).toISOString().slice(0,10))});
 const fullRows=()=>datedMonitorRows({weeks:['2026-11-30','2026-12-07','2026-12-14'].map(week),classId:monitorClass,from:monitorYear.startDate,to:monitorYear.endDate}).filter(r=>r.type==='lesson');
 const fail=message=>Object.assign(Error(message),{status:422});
 const api=async(scope,path,body)=>{
+ if(delayMs)await new Promise(resolve=>setTimeout(resolve,delayMs));
  if(scope.academicYearId!==monitorYear.id||scope.classId!==monitorClass||scope.organisationId!==monitorScope.organisationId)throw fail('Wrong synthetic scope');
  if(path.endsWith('/download')){const rows=fullRows().map(r=>({lessonId:r.sessionId,downloadId:body.downloadId,cells:classMonitorExportRows([r],'Year 9 English')[0].map((c,i)=>i===0?c.value.slice(8,10)+'/'+c.value.slice(5,7)+'/'+c.value.slice(0,4):c.value)}));const f={contractVersion:1,academicYearId:monitorYear.id,classId:monitorClass,timelineId:id(100),downloadId:body.downloadId,rows};data.files[f.downloadId]={download:f,snapshot:snapshot(),used:false};save();return f;}
  if(path.endsWith('/preview')){const f=data.files[body.downloadId];if(!f||f.used||f.snapshot!==snapshot())throw fail('Lessons changed since download. Download a new file. Nothing was imported.');
@@ -38,10 +39,13 @@ const api=async(scope,path,body)=>{
  throw Error('Unexpected synthetic operation');
 };
 const downloadText=(name,text)=>{const url=URL.createObjectURL(new Blob([text],{type:'text/csv'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);};
-const sample=async()=>{const doc=await api({...monitorScope,classId:monitorClass},'/download',{downloadId:crypto.randomUUID()}),edited=structuredClone(doc);edited.rows[0].cells[3]='Synthetic imported past title';edited.rows[1].cells[3]='';edited.rows[2].cells[3]='Synthetic imported Wednesday title';return makeLessonTitleCsv(edited);};
-window.titleCsvFixture={getSnapshot:()=>structuredClone(data),sample,parse:parseLessonTitleCsv,setLose:v=>loseReply=v,setNot:v=>notConfirmed=v,setFail:v=>failCommit=v,changeNotes:()=>{data.lessons.find(l=>!l.cancelled).notes+=' · edited elsewhere';save();}};
+const sample=async(mode='replacements')=>{const doc=await api({...monitorScope,classId:monitorClass},'/download',{downloadId:crypto.randomUUID()}),edited=structuredClone(doc);
+ if(mode==='new-only'||mode==='mixed')edited.rows.at(-1).cells[3]='Synthetic new lesson title';
+ if(mode==='replacements'||mode==='mixed'){edited.rows[0].cells[3]='Synthetic imported past title';edited.rows[1].cells[3]='';edited.rows[2].cells[3]='Synthetic imported Wednesday title';}
+ return makeLessonTitleCsv(edited);};
+window.titleCsvFixture={getSnapshot:()=>structuredClone(data),sample,parse:parseLessonTitleCsv,setDelay:v=>delayMs=v,setLose:v=>loseReply=v,setNot:v=>notConfirmed=v,setFail:v=>failCommit=v,changeNotes:()=>{data.lessons.find(l=>!l.cancelled).notes+=' · edited elsewhere';save();}};
 function Preview(){return <><aside style={{padding:'12px 24px',background:'#fff6df'}}>Local synthetic lesson-title CSV preview. No production connection. Notifications and delivery off.
- <details><summary>Local test controls</summary><button onClick={async()=>downloadText('synthetic-edited-lesson-titles.csv',await sample())}>Download synthetic edited example</button><button onClick={()=>loseReply=true}>Lose import reply</button><button onClick={()=>notConfirmed=true}>Status not confirmed</button><button onClick={()=>{loseReply=false;notConfirmed=false;failCommit=false;}}>Restore import replies</button><button onClick={()=>window.titleCsvFixture.changeNotes()}>Change notes elsewhere</button></details></aside>
+ <details><summary>Local test controls</summary><button onClick={async()=>downloadText('synthetic-edited-lesson-titles.csv',await sample('mixed'))}>Download synthetic edited example</button><button onClick={async()=>downloadText('synthetic-new-titles-only.csv',await sample('new-only'))}>Download new titles only example</button><button onClick={()=>loseReply=true}>Lose import reply</button><button onClick={()=>notConfirmed=true}>Status not confirmed</button><button onClick={()=>{loseReply=false;notConfirmed=false;failCommit=false;}}>Restore import replies</button><button onClick={()=>window.titleCsvFixture.changeNotes()}>Change notes elsewhere</button></details></aside>
  <Reports user={{id:monitorScope.userId,organisationId:monitorScope.organisationId}} clock={clock} readSchedule={read} titleImportApi={api}/></>;}
 const clock=()=>new Date('2026-12-09T12:00:00Z');const read=async(scope,path)=>week(new URLSearchParams(path.split('?')[1]).get('weekStartDate'));
 createRoot(document.getElementById('root')).render(<BrowserRouter><Preview/></BrowserRouter>);

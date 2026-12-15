@@ -3,3 +3,20 @@
 @media (prefers-reduced-motion: no-preference) {
   .lesson-title-csv::backdrop { background: rgba(22, 24, 26, 0.38); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 }
+
+/* The report tab is static, but Lessons upload is an actionable control. */
+.reports-tabs .lessons-upload-button { cursor: pointer; }
+.reports-tabs .lessons-upload-button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.95); }
+.reports-tabs .lessons-upload-button:disabled { opacity: 0.52; cursor: not-allowed; }
+
+/* Reuse Settings action pills; scope states past the static report-tab rule. */
+.lesson-title-csv :is(.settings-save, .settings-reset, .lesson-modal-close) { cursor: pointer; }
+.lesson-title-csv :is(.settings-save, .settings-reset) { min-height: 44px; max-width: 100%; white-space: normal; }
+.lesson-title-csv button:disabled { opacity: 0.52; cursor: not-allowed; }
+.lesson-title-csv .settings-save:disabled { background: #3f7f78; }
+.lesson-title-csv .settings-reset:disabled { background: rgba(255, 255, 255, 0.65); }
+.lesson-title-csv .lessons-upload-file-button { display: inline-flex; align-items: center; justify-content: center; font: inherit; color: var(--text); cursor: pointer; text-align: center; }
+.lesson-title-csv .lessons-upload-file:focus-visible + .lessons-upload-file-button { outline: 3px solid #22564e; outline-offset: 2px; }
+.lesson-title-csv .lessons-upload-file:disabled + .lessons-upload-file-button { opacity: 0.52; cursor: not-allowed; background: rgba(255, 255, 255, 0.65); }
+
+.lesson-title-csv [aria-label="Title change preview"] { min-width: 0; overflow-wrap: anywhere; }

@@ -1,0 +1,29 @@
+# Lessons upload — interface polish
+
+Exact base `c20aa0c0ee7e17b8e60c5e5da07604eb9c569011`; worktree `/private/tmp/plannix-lessons-upload-polish`, branch `fix/lessons-upload-polish`. Changes are unstaged and uncommitted.
+
+The Class Monitor control and dialog are now named **Lessons upload**, including the accessible close name and introductory guidance. Download/upload labels still explicitly describe lesson titles and CSV files. The report-tab rule formerly set a default cursor on all descendant buttons, including dialog actions. Scoped actionable styles now preserve the report's static tab while giving the Lessons upload/recovery controls a pointer cursor and the existing secondary hover feedback.
+
+Dialog actions reuse Settings' `settings-save` primary and `settings-reset` secondary pills. Existing close styling, report focus outlines, disabled opacity/cursor and stable disabled backgrounds are retained/reused. The native CSV file input remains keyboard accessible, with an associated secondary-style upload label and visible focus ring; file selection and the existing change handler are unchanged. Existing progress/status feedback remains, with busy semantics on download/status actions. The modal and report retain their existing layout and responsive rules.
+
+No CSV parsing/validation, preview, apply, original-request receipt/status, recovery model, API route or migration source changed. All 59 migration files byte-match the base. No backup, production contact, live CSV import, notification change, staging, commit or push occurred.
+
+Historical first-polish evidence (superseded by the simplified preview below): `/private/tmp/plannix-lessons-upload-polish-reviewed/`. The final same-input run passed 123 retained client/route tests and 48 synthetic browser checks at desktop 1365px and mobile 390px, including keyboard Tab/Shift-Tab/Enter, visible focus on the file picker, Escape/focus return, hover, disabled loading feedback, invalid files, blank-title preservation, preview/apply, title-only changes, stale rejection, reload recovery and one mutation per uncertain request. Both production authentication-mode build audits pass. Browser screenshots were visually inspected. Automated synthetic checks are not teacher acceptance.
+
+The retained preview fixture adds a delay control only for testing loading states. Earlier development evidence is separate: the first browser run omitted Enter's character event in the test driver; a later assertion sampled disabled opacity before the existing transition finished. Corrected driver assertions pass. An initial restricted run could not bind loopback for the seven HTTP route tests; the authorised local run passed all 123 tests. Those failed runs are not counted as passing evidence.
+
+[Local synthetic preview](http://127.0.0.1:51741/reports). Select **Year 9 English**, then **Lessons upload**. For an edited file, expand Local test controls and download the synthetic edited example, then upload it in the dialog. No production connection; all mutations are synthetic and notifications remain disabled. This separate persistent server serves the exact tested frozen bundle. Existing previews and their data remain untouched.
+
+The before/after manifests cover the same 686 execution input paths as the base review, excluding documentation. See `exact-input-verification.json`, `reviewed-files.json`, `final-regressions.log`, `final-build-audits.log`, `browser/results.json`, screenshots and `preview-readback.json`. Commit and push remain separate.
+
+## Simplified title-change preview — current review
+
+The preview lists individual rows only for different uploaded titles replacing non-empty saved titles. Each replacement retains its date/class context and shows current → uploaded title, with explicit current/uploaded labels for screen readers. Blank saved titles receiving new titles are counted without individual rows. Unchanged titles are omitted; an unchanged file shows No title changes with Apply disabled. Blank CSV titles continue to preserve saved titles under the unchanged server contract. A file containing only new titles has a concise count and the existing explicit Apply action. Long replacement text wraps within the existing dialog.
+
+Only presentation and the synthetic fixture/browser harness changed; CSV parsing, validation, review binding, atomic commit, status recovery and API/migration sources remain byte-identical to the exact base. All prior Lessons upload naming/button polish remains included and uncommitted. No production contact or live CSV import occurred. All 59 migrations remain unchanged.
+
+**Current evidence:** `/private/tmp/plannix-lessons-upload-summary-reviewed/final/`. The frozen-input run passed **58 desktop/mobile browser checks**, **123 client/route tests** and both production auth-mode build audits. Added checks cover mixed/new-only/replacement-only/unchanged previews, no application on upload, current → uploaded rows, omitted unchanged rows and successful summary-only Apply preserving other titles, notes and links. Retained checks cover invalid files, visible stale-file errors, keyboard navigation/focus, explicit Apply, uncertainty, reload/original-request recovery and no duplicate mutations. The before/after 686-input manifests match. Earlier polish evidence is historical and not substituted for this run.
+
+**[Current local preview](http://127.0.0.1:51876/reports)**. Select Year 9 English → Lessons upload. Local test controls offer Download synthetic edited example (mixed replacements/new title) and Download new titles only example. Upload either downloaded file in Lessons upload to see the corresponding preview. All data is synthetic; this static preview has no production connection. Earlier previews are left intact.
+
+No backup, migration, commit, push or notification change. Changes remain unstaged/uncommitted for review.
