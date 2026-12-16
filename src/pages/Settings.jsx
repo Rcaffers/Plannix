@@ -1,3 +1,4 @@
+import DurationPicker from '../components/DurationPicker';
 import SettingsPageLoading from '../components/SettingsPageLoading';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -151,18 +152,8 @@ export default function Settings({ userId, draftMode = false }) {
           </div>
 
           <div className="settings-field">
-            <label htmlFor="timetable-length">Period length (minutes)</label>
-            <input
-              id="timetable-length"
-              type="number"
-              min={20}
-              max={120}
-              step={5}
-              value={draft.periodLengthMinutes}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, periodLengthMinutes: Number.parseInt(e.target.value, 10) || 60 }))
-              }
-            />
+            <label id="timetable-length-label" htmlFor="timetable-length">Period length (minutes)</label>
+            <DurationPicker id="timetable-length" label="Teaching period length" min={20} max={120} value={draft.periodLengthMinutes} onChange={minutes=>setDraft((d) => ({ ...d, periodLengthMinutes: minutes }))}/>
             <p className="settings-hint">
               Each period has this length. Periods follow one after another from the school-day start, filling the gaps
               between registration, breaks, and lunch (no overlap with those blocks).
@@ -230,20 +221,8 @@ export default function Settings({ userId, draftMode = false }) {
                 />
               </div>
               <div className="settings-field settings-field--inline">
-                <label htmlFor="registration-length">Length (minutes)</label>
-                <input
-                  id="registration-length"
-                  type="number"
-                  min={5}
-                  max={120}
-                  step={5}
-                  value={registration.lengthMinutes}
-                  onChange={(e) =>
-                    updateRegistration({
-                      lengthMinutes: Number.parseInt(e.target.value, 10) || 15,
-                    })
-                  }
-                />
+                <label id="registration-length-label" htmlFor="registration-length">Length (minutes)</label>
+                <DurationPicker id="registration-length" label="Registration length" min={5} max={120} value={registration.lengthMinutes} onChange={minutes=>updateRegistration({lengthMinutes: minutes})}/>
               </div>
             </div>
           ) : null}
@@ -279,20 +258,8 @@ export default function Settings({ userId, draftMode = false }) {
                   />
                 </div>
                 <div className="settings-field settings-field--inline">
-                  <label htmlFor={`break-length-${index}`}>Length (minutes)</label>
-                  <input
-                    id={`break-length-${index}`}
-                    type="number"
-                    min={5}
-                    max={120}
-                    step={5}
-                    value={b.lengthMinutes}
-                    onChange={(e) =>
-                      updateBreak(index, {
-                        lengthMinutes: Number.parseInt(e.target.value, 10) || 15,
-                      })
-                    }
-                  />
+                  <label id={`break-length-${index}-label`} htmlFor={`break-length-${index}`}>Length (minutes)</label>
+                  <DurationPicker id={`break-length-${index}`} label={`Break ${index+1} length`} min={5} max={120} value={b.lengthMinutes} onChange={minutes=>updateBreak(index,{lengthMinutes:minutes})}/>
                 </div>
               </div>
             </div>
@@ -322,20 +289,8 @@ export default function Settings({ userId, draftMode = false }) {
               />
             </div>
             <div className="settings-field settings-field--inline">
-              <label htmlFor="lunch-length">Length (minutes)</label>
-              <input
-                id="lunch-length"
-                type="number"
-                min={0}
-                max={180}
-                step={5}
-                value={lunch.lengthMinutes}
-                onChange={(e) =>
-                  updateLunch({
-                    lengthMinutes: Number.parseInt(e.target.value, 10) || 0,
-                  })
-                }
-              />
+              <label id="lunch-length-label" htmlFor="lunch-length">Length (minutes)</label>
+              <DurationPicker id="lunch-length" label="Lunch length" min={0} max={180} value={lunch.lengthMinutes} onChange={minutes=>updateLunch({lengthMinutes: minutes})}/>
             </div>
           </div>
           <p className="settings-hint settings-hint--tight">
